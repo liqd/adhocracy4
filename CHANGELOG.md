@@ -11,7 +11,8 @@ This project (not yet) adheres to [Semantic Versioning](https://semver.org/spec/
 
 - captcha: add reusable Cap captcha field, widget and poll component
 - comments_async: allow projects to hide the comment and reply placeholders via `A4_COMMENTS_SHOW_PLACEHOLDER`
-
+- moderation: add a moderation dashboard for comments and items with
+  read/resolved tabs, filtering, sorting, inline editing and hide actions
 ### Changed
 
 - [breaking change] deps: declare react, react-dom, react-leaflet and
