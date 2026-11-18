@@ -23,6 +23,10 @@ This project (not yet) adheres to [Semantic Versioning](https://semver.org/spec/
 ### Fixed
 
 - images: let project templates place the Uppy upload trigger themselves, add a fallback preview for dropzones without one, and initialize the default dropzone without an action parent
+- moderation: hide deleted comments and only show moderator feedback for
+  comments.
+- moderation: close the feedback dialog after saving and prevent duplicate
+  submissions.
 
 ## mB-v2611.2
 
