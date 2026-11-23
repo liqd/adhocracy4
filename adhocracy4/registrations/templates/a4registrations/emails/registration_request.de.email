@@ -1,0 +1,38 @@
+{% extends 'email_base.'|add:part_type %}
+{% load i18n %}
+
+{% block subject %}Bitte bestätigen Sie Ihre Anmeldung: {{ event_title }}{% endblock %}
+
+{% block headline %}Anmeldung bestätigen{% endblock %}
+{% block sub-headline %}{{ event_title }}{% endblock %}
+
+{% block greeting %}Hallo {{ registration.name }},{% endblock %}
+
+{% block content_html %}
+<p>vielen Dank für Ihre Anmeldung zu der folgenden Veranstaltung:</p>
+<p>
+    <b>{{ event_title }}</b>
+    {% if event_start %}<br />{{ event_start|date:"d.m.Y H:i" }} Uhr{% endif %}
+</p>
+{% if event_description %}<p>{{ event_description|striptags|truncatewords:60 }}</p>{% endif %}
+<p>Bitte bestätigen Sie Ihre Anmeldung über den folgenden Link. Erst danach ist Ihr Platz reserviert. Der Link ist 72 Stunden gültig.</p>
+{% endblock %}
+
+{% block content_text %}
+vielen Dank für Ihre Anmeldung zu der folgenden Veranstaltung:
+
+{{ event_title }}
+{% if event_start %}{{ event_start|date:"d.m.Y H:i" }} Uhr{% endif %}
+
+{% if event_description %}{{ event_description|striptags|truncatewords:60 }}
+
+{% endif %}
+Bitte bestätigen Sie Ihre Anmeldung über den folgenden Link. Erst danach ist Ihr Platz reserviert. Der Link ist 72 Stunden gültig.
+{% endblock %}
+
+{% block cta_url %}{{ confirm_url }}{% endblock %}
+{% block cta_label %}Anmeldung bestätigen{% endblock %}
+
+{% block reason %}
+Sie erhalten diese E-Mail, weil Sie sich für die oben genannte Veranstaltung angemeldet haben. Diese E-Mail gehört zur Anmeldung und kann nicht abbestellt werden.
+{% endblock %}

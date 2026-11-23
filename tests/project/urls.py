@@ -31,6 +31,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("projects/", include(prj_urls)),
     path("modules/", include(mod_urls)),
+    path("registration/", include("adhocracy4.registrations.urls")),
     path("accounts/login", LoginView.as_view(), name="account_login"),
     path("dashboard/", include(dashboard_urls)),
 ]
