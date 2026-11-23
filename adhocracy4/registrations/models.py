@@ -2,6 +2,7 @@ import secrets
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 from django.db.models.functions import Lower
 from django.utils import timezone
@@ -70,6 +71,26 @@ class EventSettings(models.Model):
             self.max_participants is not None
             and self.confirmed_count() >= self.max_participants
         )
+
+
+class EventChange(base.TimeStampedModel):
+    """A pending change notification for an event.
+
+    Changes are collected for a short period of time and sent as one email, so
+    that an initiator changing several values in a row does not create one
+    email per value.
+    """
+
+    module = models.OneToOneField(
+        module_models.Module,
+        on_delete=models.CASCADE,
+        related_name="pending_event_change",
+    )
+    changes = models.JSONField(default=list, encoder=DjangoJSONEncoder)
+    due_at = models.DateTimeField(verbose_name=_("Send at"))
+
+    def __str__(self):
+        return "Pending event change for {}".format(self.module)
 
 
 class EventRegistrationQuerySet(models.QuerySet):

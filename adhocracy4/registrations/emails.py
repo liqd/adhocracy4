@@ -1,21 +1,26 @@
 from django.conf import settings
 from django.urls import reverse
+from django.utils import formats
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+from django.utils.translation import gettext_lazy as _
 
 from adhocracy4 import emails as a4_emails
+from adhocracy4.emails.mixins import SyncEmailMixin
 
 from . import services
 from .models import get_event_description
 
 
-class RegistrationEmail(a4_emails.Email):
-    """Base class for all event registration emails.
+class EventEmailMixin:
+    """Shared context for emails about an event.
 
-    The receiver is a plain email address, as participants do not need an
-    account to register for an event.
+    ``self.object`` may be an ``EventRegistration``, an ``EventChange`` or a
+    module. All of them either have a ``module`` attribute or are a module.
     """
 
-    def get_receivers(self):
-        return [self.object.email]
+    def get_event_module(self):
+        return getattr(self.object, "module", self.object)
 
     def absolute_url(self, path):
         return "{}{}".format(self.get_host(), path)
@@ -25,8 +30,30 @@ class RegistrationEmail(a4_emails.Email):
         return self.absolute_url(path)
 
     def get_event_url(self):
-        module = self.object.module
-        return self.absolute_url(module.get_detail_url)
+        return self.absolute_url(self.get_event_module().get_detail_url)
+
+    def get_context(self):
+        context = super().get_context()
+        module = self.get_event_module()
+        context.update(
+            {
+                "event": module,
+                "event_title": module.name,
+                "event_start": services.event_start(module),
+                "event_description": get_event_description(module),
+                "event_url": self.get_event_url(),
+                "project_url": self.absolute_url(module.project.get_absolute_url()),
+                "privacy_policy_url": self.get_privacy_policy_url(),
+            }
+        )
+        return context
+
+
+class RegistrationEmail(EventEmailMixin, a4_emails.Email):
+    """Base class for emails sent to a single registration."""
+
+    def get_receivers(self):
+        return [self.object.email]
 
     def get_confirm_url(self):
         if not self.object.confirm_token:
@@ -48,19 +75,11 @@ class RegistrationEmail(a4_emails.Email):
 
     def get_context(self):
         context = super().get_context()
-        registration = self.object
-        module = registration.module
         context.update(
             {
-                "registration": registration,
-                "event": module,
-                "event_title": module.name,
-                "event_start": services.event_start(module),
-                "event_description": get_event_description(module),
-                "event_url": self.get_event_url(),
+                "registration": self.object,
                 "confirm_url": self.get_confirm_url(),
                 "cancel_url": self.get_cancel_url(),
-                "privacy_policy_url": self.get_privacy_policy_url(),
             }
         )
         return context
@@ -76,3 +95,64 @@ class RegistrationConfirmedEmail(RegistrationEmail):
 
 class RegistrationCancelledEmail(RegistrationEmail):
     template_name = "a4registrations/emails/registration_cancelled"
+
+
+class RegistrationReminderEmail(RegistrationEmail):
+    template_name = "a4registrations/emails/registration_reminder"
+
+
+class EventChangedEmail(EventEmailMixin, a4_emails.Email):
+    """Notification about changed event data.
+
+    One email is sent to all confirmed registrations of the event. The
+    receiver is the registration, so the cancellation link can be personal.
+    """
+
+    template_name = "a4registrations/emails/event_changed"
+
+    CHANGE_LABELS = {
+        "event_date": _("Date and time"),
+        "event_place": _("Place"),
+    }
+
+    def get_receivers(self):
+        return list(self.get_event_module().event_registrations.confirmed())
+
+    def get_label(self, field):
+        return str(self.CHANGE_LABELS.get(field, field))
+
+    def format_value(self, value):
+        if isinstance(value, str):
+            parsed = parse_datetime(value)
+            if parsed is not None:
+                return formats.date_format(
+                    timezone.localtime(parsed), "SHORT_DATETIME_FORMAT"
+                )
+        if value is None or value == "":
+            return "–"
+        return value
+
+    def get_context(self):
+        context = super().get_context()
+        context["changes"] = [
+            {
+                "label": self.get_label(change["field"]),
+                "old": self.format_value(change["old"]),
+                "new": self.format_value(change["new"]),
+            }
+            for change in self.object.changes
+        ]
+        return context
+
+
+class EventCancelledEmail(SyncEmailMixin, EventEmailMixin, a4_emails.Email):
+    """Notification that an event was cancelled or deleted.
+
+    This email is sent synchronously, as it is triggered while the event is
+    deleted and the registrations are removed by the cascade.
+    """
+
+    template_name = "a4registrations/emails/event_cancelled"
+
+    def get_receivers(self):
+        return list(self.get_event_module().event_registrations.confirmed())

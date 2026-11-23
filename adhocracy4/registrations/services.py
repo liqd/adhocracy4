@@ -1,11 +1,16 @@
+from datetime import timedelta
+
 from django.db import IntegrityError
 from django.db import transaction
 from django.utils import timezone
 
 from .models import TOKEN_LIFETIME
+from .models import EventChange
 from .models import EventRegistration
 from .models import EventSettings
 from .models import generate_token
+
+CHANGE_NOTIFICATION_DELAY = timedelta(minutes=20)
 
 
 class RegistrationError(Exception):
@@ -169,10 +174,10 @@ def confirm(token):
             module=registration.module
         )[0]
 
-        status = registration_status(registration.module)
-        if status in (DISABLED, CLOSED):
+        start = event_start(registration.module)
+        if start and start <= now:
             raise RegistrationClosedError()
-        if status == FULL or settings.is_full():
+        if settings.is_full():
             raise EventFullError()
 
         registration.confirm()
@@ -205,3 +210,40 @@ def get_registration_for_cancel_token(token):
         return EventRegistration.objects.get(cancel_token=token)
     except EventRegistration.DoesNotExist:
         raise InvalidTokenError()
+
+
+def record_event_change(module, field, old, new):
+    """Record a change of an event for the participants.
+
+    Changes are batched per event and sent after ``CHANGE_NOTIFICATION_DELAY``
+    so that one initiator action results in one email, not one per changed
+    field. Changes to events that already started are ignored.
+    """
+    if old == new:
+        return None
+
+    start = event_start(module)
+    if start and start <= timezone.now():
+        return None
+
+    if not module.event_registrations.confirmed().exists():
+        return None
+
+    now = timezone.now()
+    with transaction.atomic():
+        change, _ = EventChange.objects.select_for_update().get_or_create(
+            module=module,
+            defaults={"due_at": now + CHANGE_NOTIFICATION_DELAY},
+        )
+        changes = list(change.changes or [])
+        for entry in changes:
+            if entry["field"] == field:
+                entry["new"] = new
+                break
+        else:
+            changes.append({"field": field, "old": old, "new": new})
+
+        change.changes = changes
+        change.due_at = now + CHANGE_NOTIFICATION_DELAY
+        change.save()
+    return change

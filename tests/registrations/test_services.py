@@ -257,3 +257,23 @@ def test_confirmed_email_contains_cancel_link(event, settings_obj):
     assert len(mail.outbox) == 1
     message = mail.outbox[0]
     assert registration.cancel_token in message.body
+
+
+@pytest.mark.django_db
+def test_confirm_works_after_registration_was_disabled(event, settings_obj):
+    registration = services.register(event, "Jane Doe", "jane@example.com")
+    settings_obj.registration_enabled = False
+    settings_obj.save()
+
+    confirmed = services.confirm(registration.confirm_token)
+
+    assert confirmed.is_confirmed()
+
+
+@pytest.mark.django_db
+def test_confirm_after_event_started(event, settings_obj):
+    registration = services.register(event, "Jane Doe", "jane@example.com")
+    set_event_start(event, timezone.now() - timedelta(minutes=1))
+
+    with pytest.raises(services.RegistrationClosedError):
+        services.confirm(registration.confirm_token)
