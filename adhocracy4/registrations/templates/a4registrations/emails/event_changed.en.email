@@ -21,7 +21,7 @@
 {% endif %}
 <p>
     If you can no longer attend, you can cancel your registration:
-    <a href="{% url 'a4registrations:cancel' token=receiver.cancel_token %}">Cancel registration</a>
+    <a href="{{ email.get_host }}{% url 'a4registrations:cancel' token=receiver.cancel_token %}">Cancel registration</a>
 </p>
 {% endblock %}
 

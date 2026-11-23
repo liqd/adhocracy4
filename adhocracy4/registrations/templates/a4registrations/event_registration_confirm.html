@@ -30,10 +30,10 @@
             {% if module %}
                 <p>
                     {% if event_start %}{{ event_start|date:"d.m.Y H:i" }}{% endif %}
-                    {% if event_start and module.description %}<br />{% endif %}
-                    {{ module.description }}
+                    {% if event_start and event_description %}<br />{% endif %}
+                    {{ event_description }}
                 </p>
-                <a href="{{ event_url }}" class="btn btn--light">{% translate "To the event" %}</a>
+                <a href="{{ event_url }}" class="btn btn--light button button--light">{% translate "To the event" %}</a>
             {% endif %}
         </div>
     </div>

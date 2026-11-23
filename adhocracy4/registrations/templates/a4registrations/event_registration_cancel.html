@@ -25,7 +25,7 @@
                 <div class="message message--success" role="status" aria-live="polite">
                     <p>{% translate "Your registration has been cancelled. Your place has been freed." %}</p>
                 </div>
-                <a href="{{ event_url }}" class="btn btn--light">{% translate "To the event" %}</a>
+                <a href="{{ event_url }}" class="btn btn--light button button--light">{% translate "To the event" %}</a>
             {% else %}
                 <h1>{% translate "Cancel registration" %}</h1>
                 <p>
@@ -37,8 +37,8 @@
                 </p>
                 <form novalidate method="post" action="{{ request.path }}">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn--primary">{% translate "Yes, cancel my registration" %}</button>
-                    <a href="{{ event_url }}" class="btn btn--light">{% translate "Keep my registration" %}</a>
+                    <button type="submit" class="btn btn--primary button">{% translate "Yes, cancel my registration" %}</button>
+                    <a href="{{ event_url }}" class="btn btn--light button button--light">{% translate "Keep my registration" %}</a>
                 </form>
             {% endif %}
         </div>

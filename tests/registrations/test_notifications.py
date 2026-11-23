@@ -206,3 +206,7 @@ def test_notification_emails_render(module_factory, phase_factory):
     assert registration.cancel_token in mail.outbox[0].body
     assert registration.cancel_token in mail.outbox[1].body
     assert module.name in mail.outbox[2].body
+
+    changed_html = mail.outbox[1].alternatives[0][0]
+    assert registration.cancel_token in changed_html
+    assert "http://" in changed_html

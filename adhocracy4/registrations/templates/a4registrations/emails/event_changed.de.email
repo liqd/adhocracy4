@@ -21,7 +21,7 @@
 {% endif %}
 <p>
     Sollten Sie nicht mehr teilnehmen können, können Sie Ihre Anmeldung stornieren:
-    <a href="{% url 'a4registrations:cancel' token=receiver.cancel_token %}">Anmeldung stornieren</a>
+    <a href="{{ email.get_host }}{% url 'a4registrations:cancel' token=receiver.cancel_token %}">Anmeldung stornieren</a>
 </p>
 {% endblock %}
 

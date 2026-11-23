@@ -163,8 +163,10 @@ def test_cancel_requires_post(
 
     with django_capture_on_commit_callbacks(execute=True):
         response = client.post(url)
+        second_response = client.post(url)
 
     assert response.status_code == 200
+    assert second_response.status_code == 200
     registration.refresh_from_db()
     assert registration.status == EventRegistration.CANCELLED
     assert len(mail.outbox) == 1
@@ -175,6 +177,8 @@ def test_csv_export_contains_confirmed_registrations(event, settings_obj):
     confirmed = services.register(event, "Jane Doe", "jane@example.com")
     services.confirm(confirmed.confirm_token)
     pending = services.register(event, "John Doe", "john@example.com")
+    formula = services.register(event, "=1+1", "formula@example.com")
+    services.confirm(formula.confirm_token)
 
     request = RequestFactory().get("/")
     view = EventRegistrationCsvExportView()
@@ -189,3 +193,14 @@ def test_csv_export_contains_confirmed_registrations(event, settings_obj):
     assert "jane@example.com" in content
     assert "John Doe" not in content
     assert pending.email not in content
+    assert "'=1+1" in content
+
+
+@pytest.mark.django_db
+def test_register_context_contains_event_start(client, event, settings_obj):
+    url = reverse("a4registrations:register", kwargs={"module_slug": event.slug})
+
+    response = client.get(url)
+
+    assert response.status_code == 200
+    assert response.context["event_start"] == event.module_start

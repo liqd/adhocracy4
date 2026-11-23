@@ -10,5 +10,9 @@
         {{ field.help_text }}
     </div>
     {% endif %}
-    {{ field.errors }}
+    {% if field.errors %}
+        <ul class="errorlist" id="{{ field.id_for_label }}-errors" role="alert" aria-live="assertive" aria-atomic="true">
+            {% for error in field.errors %}<li>{{ error|escape }}</li>{% endfor %}
+        </ul>
+    {% endif %}
 </div>

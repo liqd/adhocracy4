@@ -26,11 +26,28 @@ class EventEmailMixin:
         return "{}{}".format(self.get_host(), path)
 
     def get_privacy_policy_url(self):
-        path = getattr(settings, "A4_PRIVACY_POLICY_PATH", "/datenschutz/")
-        return self.absolute_url(path)
+        path = getattr(settings, "A4_PRIVACY_POLICY_PATH", "")
+        return self.absolute_url(path) if path else ""
 
     def get_event_url(self):
-        return self.absolute_url(self.get_event_module().get_detail_url)
+        if "event_path" in self.kwargs:
+            return self.absolute_url(self.kwargs["event_path"])
+        return self.absolute_url(self.get_event_module().get_absolute_url())
+
+    def get_project_url(self):
+        if "project_path" in self.kwargs:
+            return self.absolute_url(self.kwargs["project_path"])
+        return self.absolute_url(self.get_event_module().project.get_absolute_url())
+
+    def get_event_start(self):
+        if "event_start" in self.kwargs:
+            return self.kwargs["event_start"]
+        return services.event_start(self.get_event_module())
+
+    def get_description(self):
+        if "event_description" in self.kwargs:
+            return self.kwargs["event_description"]
+        return get_event_description(self.get_event_module())
 
     def get_context(self):
         context = super().get_context()
@@ -39,10 +56,10 @@ class EventEmailMixin:
             {
                 "event": module,
                 "event_title": module.name,
-                "event_start": services.event_start(module),
-                "event_description": get_event_description(module),
+                "event_start": self.get_event_start(),
+                "event_description": self.get_description(),
                 "event_url": self.get_event_url(),
-                "project_url": self.absolute_url(module.project.get_absolute_url()),
+                "project_url": self.get_project_url(),
                 "privacy_policy_url": self.get_privacy_policy_url(),
             }
         )
@@ -116,6 +133,8 @@ class EventChangedEmail(EventEmailMixin, a4_emails.Email):
     }
 
     def get_receivers(self):
+        if "receivers" in self.kwargs:
+            return list(self.kwargs["receivers"])
         return list(self.get_event_module().event_registrations.confirmed())
 
     def get_label(self, field):
@@ -125,6 +144,10 @@ class EventChangedEmail(EventEmailMixin, a4_emails.Email):
         if isinstance(value, str):
             parsed = parse_datetime(value)
             if parsed is not None:
+                if timezone.is_naive(parsed):
+                    parsed = timezone.make_aware(
+                        parsed, timezone.get_current_timezone()
+                    )
                 return formats.date_format(
                     timezone.localtime(parsed), "SHORT_DATETIME_FORMAT"
                 )
@@ -155,4 +178,6 @@ class EventCancelledEmail(SyncEmailMixin, EventEmailMixin, a4_emails.Email):
     template_name = "a4registrations/emails/event_cancelled"
 
     def get_receivers(self):
+        if "receivers" in self.kwargs:
+            return list(self.kwargs["receivers"])
         return list(self.get_event_module().event_registrations.confirmed())

@@ -67,9 +67,9 @@ def event_start(module):
         return None
 
 
-def registration_status(module):
+def registration_status(module, settings=None):
     """Return one of ``open``, ``full``, ``closed`` and ``disabled``."""
-    settings = get_event_settings(module)
+    settings = settings or get_event_settings(module)
     if not settings.registration_enabled:
         return DISABLED
 
@@ -81,6 +81,20 @@ def registration_status(module):
         return FULL
 
     return OPEN
+
+
+def get_registration_context(module):
+    """Return the context shared by registration pages and templates."""
+    settings = get_event_settings(module)
+    return {
+        "event_settings": settings,
+        "registration_status": registration_status(module, settings),
+        "places_left": (
+            settings.places_left() if settings.registration_enabled else None
+        ),
+        "event_start": event_start(module),
+        "event_url": module.get_absolute_url(),
+    }
 
 
 def is_registration_open(module):
@@ -95,7 +109,7 @@ def _find_registration(module, email):
     )
 
 
-def register(module, name, email, creator=None):
+def register(module, name, email, creator=None, consent=False):
     """Create or refresh a pending registration.
 
     Returns the registration. The registration still has to be confirmed via
@@ -130,11 +144,14 @@ def register(module, name, email, creator=None):
             registration.email = email
             registration.status = EventRegistration.PENDING
             registration.confirm_token = generate_token()
+            registration.cancel_token = generate_token()
             registration.token_expires_at = now + TOKEN_LIFETIME
             registration.confirmed_at = None
             registration.cancelled_at = None
             registration.reminder_sent_at = None
             registration.creator = creator
+            if consent:
+                registration.consent_at = now
             registration.save()
             return registration
 
@@ -147,6 +164,7 @@ def register(module, name, email, creator=None):
                     creator=creator,
                     status=EventRegistration.PENDING,
                     token_expires_at=now + TOKEN_LIFETIME,
+                    consent_at=now if consent else None,
                 )
         except IntegrityError:
             raise AlreadyRegisteredError()
@@ -160,6 +178,18 @@ def confirm(token):
     """
     now = timezone.now()
     with transaction.atomic():
+        # Lock the settings row first (same order as register()) to avoid
+        # deadlocks between concurrent registrations.
+        lookup = EventRegistration.objects.filter(confirm_token=token).first()
+        if not lookup or not lookup.is_pending():
+            raise InvalidTokenError()
+        if lookup.token_expires_at < now:
+            raise ExpiredTokenError()
+
+        settings = EventSettings.objects.select_for_update().get_or_create(
+            module=lookup.module
+        )[0]
+
         registration = (
             EventRegistration.objects.select_for_update()
             .filter(confirm_token=token)
@@ -169,10 +199,6 @@ def confirm(token):
             raise InvalidTokenError()
         if registration.token_expires_at < now:
             raise ExpiredTokenError()
-
-        settings = EventSettings.objects.select_for_update().get_or_create(
-            module=registration.module
-        )[0]
 
         start = event_start(registration.module)
         if start and start <= now:
@@ -187,8 +213,8 @@ def confirm(token):
 def cancel(token):
     """Cancel a registration.
 
-    Cancelling is idempotent: cancelling an already cancelled registration
-    returns it unchanged.
+    Returns a tuple of the registration and whether it was cancelled by this
+    call. Cancelling an already cancelled registration is a no-op.
     """
     with transaction.atomic():
         registration = (
@@ -199,10 +225,10 @@ def cancel(token):
         if not registration:
             raise InvalidTokenError()
         if registration.is_cancelled():
-            return registration
+            return registration, False
 
         registration.cancel()
-        return registration
+        return registration, True
 
 
 def get_registration_for_cancel_token(token):
@@ -244,6 +270,5 @@ def record_event_change(module, field, old, new):
             changes.append({"field": field, "old": old, "new": new})
 
         change.changes = changes
-        change.due_at = now + CHANGE_NOTIFICATION_DELAY
         change.save()
     return change

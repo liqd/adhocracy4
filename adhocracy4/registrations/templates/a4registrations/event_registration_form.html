@@ -29,13 +29,15 @@
                         {% include 'a4forms/includes/form_field.html' with field=field %}
                     {% endif %}
                 {% endfor %}
-                <p class="form-hint">
-                    {% translate "Your data will only be used for this event's registration and the related emails. See the" %}
-                    <a href="{{ privacy_policy_url }}" target="_blank">{% translate "privacy policy" %}</a>.
-                </p>
+                {% if privacy_policy_url %}
+                    <p class="form-hint">
+                        {% translate "Your data will only be used for this event's registration and the related emails. See the" %}
+                        <a href="{{ privacy_policy_url }}" target="_blank" rel="noopener">{% translate "privacy policy" %}</a>.
+                    </p>
+                {% endif %}
                 <div class="u-spacer-bottom">
-                    <button type="submit" class="btn btn--primary">{% translate "Register now" %}</button>
-                    <a href="{{ event_url }}" class="btn btn--light">{% translate "Cancel" %}</a>
+                    <button type="submit" class="btn btn--primary button">{% translate "Register now" %}</button>
+                    <a href="{{ event_url }}" class="btn btn--light button button--light">{% translate "Cancel" %}</a>
                 </div>
             </form>
         </div>

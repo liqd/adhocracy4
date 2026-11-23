@@ -4,7 +4,18 @@ from django.utils.translation import gettext_lazy as _
 from . import models
 
 
-class EventRegistrationForm(forms.Form):
+class AriaErrorMixin:
+    """Link validation errors to their fields for screen readers."""
+
+    def add_error(self, field, error):
+        super().add_error(field, error)
+        if field and field in self.fields:
+            widget = self.fields[field].widget
+            widget.attrs["aria-invalid"] = "true"
+            widget.attrs["aria-describedby"] = "id_{}-errors".format(field)
+
+
+class EventRegistrationForm(AriaErrorMixin, forms.Form):
     """Public registration form for an event.
 
     Platforms may replace this form (e.g. to add a captcha) by setting
@@ -36,7 +47,7 @@ class EventRegistrationForm(forms.Form):
         return self.cleaned_data["email"].strip()
 
 
-class EventSettingsForm(forms.ModelForm):
+class EventSettingsForm(AriaErrorMixin, forms.ModelForm):
     class Meta:
         model = models.EventSettings
         fields = ["registration_enabled", "max_participants"]

@@ -168,6 +168,9 @@ class EventRegistration(base.GeneratedContentModel):
     cancelled_at = models.DateTimeField(
         null=True, blank=True, verbose_name=_("Cancelled at")
     )
+    consent_at = models.DateTimeField(
+        null=True, blank=True, verbose_name=_("Consent given at")
+    )
     reminder_sent_at = models.DateTimeField(
         null=True, blank=True, verbose_name=_("Reminder sent at")
     )

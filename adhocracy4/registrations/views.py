@@ -17,6 +17,7 @@ from adhocracy4.rules import mixins as rules_mixins
 from . import emails
 from . import models
 from . import services
+from .models import get_event_description
 
 DEFAULT_FORM = "adhocracy4.registrations.forms.EventRegistrationForm"
 
@@ -26,18 +27,20 @@ def get_registration_form_class():
 
 
 def get_privacy_policy_url():
-    return getattr(settings, "A4_PRIVACY_POLICY_PATH", "/datenschutz/")
+    return getattr(settings, "A4_PRIVACY_POLICY_PATH", "")
 
 
 def get_event_context(module):
-    return {
-        "module": module,
-        "project": module.project,
-        "event_settings": services.get_event_settings(module),
-        "registration_status": services.registration_status(module),
-        "privacy_policy_url": get_privacy_policy_url(),
-        "event_url": module.get_detail_url,
-    }
+    context = services.get_registration_context(module)
+    context.update(
+        {
+            "module": module,
+            "project": module.project,
+            "privacy_policy_url": get_privacy_policy_url(),
+            "event_description": get_event_description(module),
+        }
+    )
+    return context
 
 
 class EventRegistrationCreateView(
@@ -63,7 +66,10 @@ class EventRegistrationCreateView(
         initial = super().get_initial()
         user = self.request.user
         if user.is_authenticated and not is_guest_user(user):
-            initial.setdefault("name", user.get_full_name() or user.username)
+            initial.setdefault(
+                "name",
+                user.get_short_name() or user.get_full_name() or user.username,
+            )
             initial.setdefault("email", user.email)
         return initial
 
@@ -78,7 +84,7 @@ class EventRegistrationCreateView(
                 request,
                 _("Registration for this event is currently not possible."),
             )
-            return redirect(self.module.get_detail_url)
+            return redirect(self.module.get_absolute_url())
         return super().dispatch(request, *args, **kwargs)
 
     def form_valid(self, form):
@@ -93,6 +99,7 @@ class EventRegistrationCreateView(
                 form.cleaned_data["name"],
                 form.cleaned_data["email"],
                 creator=creator,
+                consent=form.cleaned_data.get("consent", False),
             )
         except services.AlreadyRegisteredError:
             form.add_error(
@@ -120,7 +127,7 @@ class EventRegistrationCreateView(
                 "that email."
             ),
         )
-        return redirect(self.module.get_detail_url)
+        return redirect(self.module.get_absolute_url())
 
 
 class EventRegistrationConfirmView(generic.TemplateView):
@@ -200,13 +207,14 @@ class EventRegistrationCancelView(generic.TemplateView):
 
     def post(self, request, *args, **kwargs):
         try:
-            registration = services.cancel(self.kwargs["token"])
+            registration, was_cancelled = services.cancel(self.kwargs["token"])
         except services.InvalidTokenError:
             return self.render_error(_("This cancellation link is invalid."))
 
-        transaction.on_commit(
-            lambda: emails.RegistrationCancelledEmail.send(registration)
-        )
+        if was_cancelled:
+            transaction.on_commit(
+                lambda: emails.RegistrationCancelledEmail.send(registration)
+            )
         context = get_event_context(registration.module)
         context["registration"] = registration
         context["is_cancelled"] = True
@@ -214,6 +222,14 @@ class EventRegistrationCancelView(generic.TemplateView):
 
     def render_error(self, message):
         return self.render_to_response({"error": message}, status=400)
+
+
+def sanitize_csv_value(value):
+    """Neutralise spreadsheet formulas in user supplied values."""
+    value = "" if value is None else str(value)
+    if value and value[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
 
 
 class EventRegistrationCsvExportView(
@@ -253,5 +269,11 @@ class EventRegistrationCsvExportView(
                 )
             else:
                 confirmed_at = ""
-            writer.writerow([registration.name, registration.email, confirmed_at])
+            writer.writerow(
+                [
+                    sanitize_csv_value(registration.name),
+                    sanitize_csv_value(registration.email),
+                    confirmed_at,
+                ]
+            )
         return response

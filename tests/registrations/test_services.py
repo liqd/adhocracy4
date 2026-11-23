@@ -182,8 +182,9 @@ def test_cancel_frees_place(event, settings_obj):
     services.confirm(registration.confirm_token)
     assert services.registration_status(event) == services.FULL
 
-    cancelled = services.cancel(registration.cancel_token)
+    cancelled, was_cancelled = services.cancel(registration.cancel_token)
 
+    assert was_cancelled is True
     assert cancelled.status == EventRegistration.CANCELLED
     assert cancelled.cancelled_at is not None
     assert services.registration_status(event) == services.OPEN
