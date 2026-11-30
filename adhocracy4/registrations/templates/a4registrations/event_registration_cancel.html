@@ -37,8 +37,7 @@
                 </p>
                 <form novalidate method="post" action="{{ request.path }}">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn--primary button">{% translate "Yes, cancel my registration" %}</button>
-                    <a href="{{ event_url }}" class="btn btn--light button button--light">{% translate "Keep my registration" %}</a>
+                    {% include 'a4forms/includes/form_submit_actions.html' with cancel=event_url cancel_text='Keep my registration' button_text='Yes, cancel my registration' %}
                 </form>
             {% endif %}
         </div>

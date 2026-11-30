@@ -35,10 +35,7 @@
                         <a href="{{ privacy_policy_url }}" target="_blank" rel="noopener">{% translate "privacy policy" %}</a>.
                     </p>
                 {% endif %}
-                <div class="u-spacer-bottom">
-                    <button type="submit" class="btn btn--primary button">{% translate "Register now" %}</button>
-                    <a href="{{ event_url }}" class="btn btn--light button button--light">{% translate "Cancel" %}</a>
-                </div>
+                {% include 'a4forms/includes/form_submit_actions.html' with cancel=event_url button_text='Register now' %}
             </form>
         </div>
     </div>

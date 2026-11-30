@@ -1,0 +1,14 @@
+{% load i18n %}
+
+<div class="form-actions">
+    <div class="form-actions__left">
+        <a href="{{ cancel }}" class="link--back btn btn--link">
+            {% if cancel_text %}{% translate cancel_text %}{% else %}{% translate 'Cancel' %}{% endif %}
+        </a>
+    </div>
+    <div class="form-actions__right">
+        <button class="button btn btn--primary" type="submit">
+            {% if button_text %}{% translate button_text %}{% else %}{% translate 'Save' %}{% endif %}
+        </button>
+    </div>
+</div>
