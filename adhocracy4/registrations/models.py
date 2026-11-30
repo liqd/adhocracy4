@@ -138,6 +138,15 @@ class EventRegistration(base.GeneratedContentModel):
     )
     name = models.CharField(max_length=120, verbose_name=_("Name"))
     email = models.EmailField(verbose_name=_("Email address"))
+    site_url = models.URLField(
+        blank=True,
+        default="",
+        verbose_name=_("Site URL"),
+        help_text=_(
+            "Base URL of the site the registration was made on. "
+            "Used for the links in the registration emails."
+        ),
+    )
     status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,

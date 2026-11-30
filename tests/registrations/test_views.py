@@ -58,7 +58,9 @@ def test_register_creates_pending_registration(
     assert response.status_code == 302
     registration = EventRegistration.objects.get(module=event)
     assert registration.status == EventRegistration.PENDING
+    assert registration.site_url == "http://testserver"
     assert len(mail.outbox) == 1
+    assert "http://testserver/registration/confirm/" in mail.outbox[0].body
     assert registration.confirm_token in mail.outbox[0].body
 
 
@@ -106,7 +108,9 @@ def test_register_when_closed_redirects(client, event, settings_obj):
 def test_confirm_link_confirms_registration(
     client, event, settings_obj, django_capture_on_commit_callbacks
 ):
-    registration = services.register(event, "Jane Doe", "jane@example.com")
+    registration = services.register(
+        event, "Jane Doe", "jane@example.com", site_url="http://testserver"
+    )
     url = reverse(
         "a4registrations:confirm",
         kwargs={"token": registration.confirm_token},
@@ -119,6 +123,7 @@ def test_confirm_link_confirms_registration(
     registration.refresh_from_db()
     assert registration.status == EventRegistration.CONFIRMED
     assert len(mail.outbox) == 1
+    assert "http://testserver/registration/cancel/" in mail.outbox[0].body
     assert registration.cancel_token in mail.outbox[0].body
 
 

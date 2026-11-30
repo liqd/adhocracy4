@@ -25,6 +25,25 @@ class EventEmailMixin:
     def absolute_url(self, path):
         return "{}{}".format(self.get_host(), path)
 
+    def get_host(self):
+        site_url = getattr(self.object, "site_url", "") or getattr(
+            self, "_site_url", ""
+        )
+        if site_url:
+            return site_url.rstrip("/")
+        return super().get_host()
+
+    def remember_site_url(self, receivers):
+        self._site_url = next(
+            (
+                getattr(receiver, "site_url", "")
+                for receiver in receivers
+                if getattr(receiver, "site_url", "")
+            ),
+            "",
+        )
+        return receivers
+
     def get_privacy_policy_url(self):
         path = getattr(settings, "A4_PRIVACY_POLICY_PATH", "")
         return self.absolute_url(path) if path else ""
@@ -134,8 +153,10 @@ class EventChangedEmail(EventEmailMixin, a4_emails.Email):
 
     def get_receivers(self):
         if "receivers" in self.kwargs:
-            return list(self.kwargs["receivers"])
-        return list(self.get_event_module().event_registrations.confirmed())
+            receivers = list(self.kwargs["receivers"])
+        else:
+            receivers = list(self.get_event_module().event_registrations.confirmed())
+        return self.remember_site_url(receivers)
 
     def get_label(self, field):
         return str(self.CHANGE_LABELS.get(field, field))
@@ -179,5 +200,7 @@ class EventCancelledEmail(SyncEmailMixin, EventEmailMixin, a4_emails.Email):
 
     def get_receivers(self):
         if "receivers" in self.kwargs:
-            return list(self.kwargs["receivers"])
-        return list(self.get_event_module().event_registrations.confirmed())
+            receivers = list(self.kwargs["receivers"])
+        else:
+            receivers = list(self.get_event_module().event_registrations.confirmed())
+        return self.remember_site_url(receivers)

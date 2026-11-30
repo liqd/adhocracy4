@@ -100,6 +100,7 @@ class EventRegistrationCreateView(
                 form.cleaned_data["email"],
                 creator=creator,
                 consent=form.cleaned_data.get("consent", False),
+                site_url=self.request.build_absolute_uri("/").rstrip("/"),
             )
         except services.AlreadyRegisteredError:
             form.add_error(

@@ -109,7 +109,7 @@ def _find_registration(module, email):
     )
 
 
-def register(module, name, email, creator=None, consent=False):
+def register(module, name, email, creator=None, consent=False, site_url=None):
     """Create or refresh a pending registration.
 
     Returns the registration. The registration still has to be confirmed via
@@ -152,6 +152,8 @@ def register(module, name, email, creator=None, consent=False):
             registration.creator = creator
             if consent:
                 registration.consent_at = now
+            if site_url:
+                registration.site_url = site_url
             registration.save()
             return registration
 
@@ -165,6 +167,7 @@ def register(module, name, email, creator=None, consent=False):
                     status=EventRegistration.PENDING,
                     token_expires_at=now + TOKEN_LIFETIME,
                     consent_at=now if consent else None,
+                    site_url=site_url or "",
                 )
         except IntegrityError:
             raise AlreadyRegisteredError()
