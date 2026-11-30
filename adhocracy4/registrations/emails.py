@@ -121,15 +121,17 @@ class RegistrationEmail(EventEmailMixin, a4_emails.Email):
         return context
 
 
-class RegistrationRequestEmail(RegistrationEmail):
+# Transactional registration emails are sent synchronously so the double
+# opt-in does not depend on a running Celery worker.
+class RegistrationRequestEmail(SyncEmailMixin, RegistrationEmail):
     template_name = "a4registrations/emails/registration_request"
 
 
-class RegistrationConfirmedEmail(RegistrationEmail):
+class RegistrationConfirmedEmail(SyncEmailMixin, RegistrationEmail):
     template_name = "a4registrations/emails/registration_confirmed"
 
 
-class RegistrationCancelledEmail(RegistrationEmail):
+class RegistrationCancelledEmail(SyncEmailMixin, RegistrationEmail):
     template_name = "a4registrations/emails/registration_cancelled"
 
 

@@ -1,4 +1,5 @@
 import csv
+import logging
 
 from django.conf import settings
 from django.contrib import messages
@@ -20,6 +21,19 @@ from . import services
 from .models import get_event_description
 
 DEFAULT_FORM = "adhocracy4.registrations.forms.EventRegistrationForm"
+
+logger = logging.getLogger(__name__)
+
+
+def send_registration_email(email_class, registration):
+    """Send a transactional registration email without a worker.
+
+    Failures are logged but do not break the registration flow.
+    """
+    try:
+        email_class.send(registration)
+    except Exception:
+        logger.exception("Could not send registration email %s", email_class.__name__)
 
 
 def get_registration_form_class():
@@ -118,7 +132,9 @@ class EventRegistrationCreateView(
             return self.form_invalid(form)
 
         transaction.on_commit(
-            lambda: emails.RegistrationRequestEmail.send(registration)
+            lambda: send_registration_email(
+                emails.RegistrationRequestEmail, registration
+            )
         )
         messages.success(
             self.request,
@@ -177,7 +193,9 @@ class EventRegistrationConfirmView(generic.TemplateView):
             )
 
         transaction.on_commit(
-            lambda: emails.RegistrationConfirmedEmail.send(registration)
+            lambda: send_registration_email(
+                emails.RegistrationConfirmedEmail, registration
+            )
         )
         context = get_event_context(registration.module)
         context["registration"] = registration
@@ -214,7 +232,9 @@ class EventRegistrationCancelView(generic.TemplateView):
 
         if was_cancelled:
             transaction.on_commit(
-                lambda: emails.RegistrationCancelledEmail.send(registration)
+                lambda: send_registration_email(
+                    emails.RegistrationCancelledEmail, registration
+                )
             )
         context = get_event_context(registration.module)
         context["registration"] = registration
