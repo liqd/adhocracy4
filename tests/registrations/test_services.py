@@ -53,6 +53,14 @@ def test_settings_defaults_are_disabled(event):
 
 
 @pytest.mark.django_db
+def test_settings_are_available_as_module_settings_instance(event, settings_obj):
+    module = type(event).objects.get(pk=event.pk)
+
+    assert module.settings_instance == settings_obj
+    assert module.eventsettings_settings == settings_obj
+
+
+@pytest.mark.django_db
 def test_registration_status(event, settings_obj):
     assert services.registration_status(event) == services.OPEN
 

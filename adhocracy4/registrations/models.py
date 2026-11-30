@@ -23,18 +23,13 @@ def default_token_expiry():
     return timezone.now() + TOKEN_LIFETIME
 
 
-class EventSettings(models.Model):
+class EventSettings(module_models.AbstractSettings):
     """Registration settings of an event module.
 
     The settings are kept apart from the event content so that they can be
     managed independently and are available for every kind of event module.
     """
 
-    module = models.OneToOneField(
-        module_models.Module,
-        on_delete=models.CASCADE,
-        related_name="event_settings",
-    )
     registration_enabled = models.BooleanField(
         default=False,
         verbose_name=_("Registration for the event"),
