@@ -1,0 +1,34 @@
+{% extends 'email_base.'|add:part_type %}
+{% load i18n %}
+
+{% block subject %}Cancelled: {{ event_title }}{% endblock %}
+
+{% block headline %}Event cancelled{% endblock %}
+{% block sub-headline %}{{ event_title }}{% endblock %}
+
+{% block greeting %}Hello {{ receiver.name }},{% endblock %}
+
+{% block content_html %}
+<p>the following event you are registered for will not take place:</p>
+<p>
+    <b>{{ event_title }}</b>
+    {% if event_start %}<br />{{ event_start|date:"d.m.Y H:i" }}{% endif %}
+</p>
+<p>We are sorry for the inconvenience. You can find further events and information in the project.</p>
+{% endblock %}
+
+{% block content_text %}
+the following event you are registered for will not take place:
+
+{{ event_title }}
+{% if event_start %}{{ event_start|date:"d.m.Y H:i" }}{% endif %}
+
+We are sorry for the inconvenience. You can find further events and information in the project.
+{% endblock %}
+
+{% block cta_url %}{{ project_url }}{% endblock %}
+{% block cta_label %}Show project{% endblock %}
+
+{% block reason %}
+You are receiving this email because you registered for the event above. This email is part of the registration and cannot be unsubscribed from.
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}
+    {% translate "Register for the event" %} – {{ module.name }}
+{% endblock title %}
+
+{% block content %}
+    <div class="container">
+        <div class="offset-lg-3 col-lg-6">
+            <h1>{% translate "Register for the event" %}</h1>
+            <h2>{{ module.name }}</h2>
+            {% if event_start %}
+                <p>{{ event_start|date:"d.m.Y H:i" }}</p>
+            {% endif %}
+
+            {% if form.non_field_errors %}
+                <ul class="errorlist" role="alert" aria-live="assertive" aria-atomic="true">
+                    {% for error in form.non_field_errors %}<li>{{ error|escape }}</li>{% endfor %}
+                </ul>
+            {% endif %}
+
+            <form novalidate method="post" action="{{ request.path }}">
+                {% csrf_token %}
+                {% for field in form %}
+                    {% if field.name == "consent" %}
+                        {% include 'a4forms/includes/form_checkbox_field.html' with field=field %}
+                    {% else %}
+                        {% include 'a4forms/includes/form_field.html' with field=field %}
+                    {% endif %}
+                {% endfor %}
+                {% if privacy_policy_url %}
+                    <p class="form-hint">
+                        {% translate "Your data will only be used for this event's registration and the related emails. See the" %}
+                        <a href="{{ privacy_policy_url }}" target="_blank" rel="noopener">{% translate "privacy policy" %}</a>.
+                    </p>
+                {% endif %}
+                {% include 'a4forms/includes/form_submit_actions.html' with cancel=event_url button_text='Register now' %}
+            </form>
+        </div>
+    </div>
+{% endblock content %}
+
+{% block extra_css %}
+    {{ block.super }}
+    {{ form.media.css }}
+{% endblock extra_css %}
+
+{% block extra_js %}
+    {{ block.super }}
+    {{ form.media.js }}
+{% endblock extra_js %}

@@ -1,8 +1,11 @@
 {% block headline %}{% endblock %}
+{% block sub-headline %}{% endblock %}
+
+{% block greeting %}{% endblock %}
 
 {% block content %}{% endblock %}
+{% block content_text %}{% endblock %}
 
-{% block cta %}{% block cta_label %}{% endblock %}: {% block cta_url %}{% endblock %}{% endblock %}
+{% block cta_label %}{% endblock %}: {% block cta_url %}{% endblock %}
 
 {% block reason %}{% endblock %}
-

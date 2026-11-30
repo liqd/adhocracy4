@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}
+    {% if error %}
+        {% translate "Registration could not be cancelled" %}
+    {% elif is_cancelled %}
+        {% translate "Registration cancelled" %}
+    {% else %}
+        {% translate "Cancel registration" %}
+    {% endif %}
+    – {{ module.name }}
+{% endblock title %}
+
+{% block content %}
+    <div class="container">
+        <div class="offset-lg-3 col-lg-6">
+            {% if error %}
+                <h1>{% translate "Registration could not be cancelled" %}</h1>
+                <div class="message message--error" role="alert" aria-live="assertive">
+                    {{ error }}
+                </div>
+            {% elif is_cancelled %}
+                <h1>{% translate "Registration cancelled" %}</h1>
+                <div class="message message--success" role="status" aria-live="polite">
+                    <p>{% translate "Your registration has been cancelled. Your place has been freed." %}</p>
+                </div>
+                <a href="{{ event_url }}" class="btn btn--light button button--light">{% translate "To the event" %}</a>
+            {% else %}
+                <h1>{% translate "Cancel registration" %}</h1>
+                <p>
+                    {% blocktranslate with title=module.name %}Do you really want to cancel your registration for {{ title }}?{% endblocktranslate %}
+                </p>
+                <p>
+                    {{ registration.name }} ({{ registration.email }})
+                    {% if event_start %}<br />{{ event_start|date:"d.m.Y H:i" }}{% endif %}
+                </p>
+                <form novalidate method="post" action="{{ request.path }}">
+                    {% csrf_token %}
+                    {% include 'a4forms/includes/form_submit_actions.html' with cancel=event_url cancel_text='Keep my registration' button_text='Yes, cancel my registration' %}
+                </form>
+            {% endif %}
+        </div>
+    </div>
+{% endblock content %}

@@ -1,0 +1,48 @@
+{% extends 'email_base.'|add:part_type %}
+{% load i18n %}
+
+{% block subject %}Change to your event: {{ event_title }}{% endblock %}
+
+{% block headline %}Event changed{% endblock %}
+{% block sub-headline %}{{ event_title }}{% endblock %}
+
+{% block greeting %}Hello {{ receiver.name }},{% endblock %}
+
+{% block content_html %}
+<p>the following event you are registered for has changed:</p>
+<p><b>{{ event_title }}</b></p>
+<ul>
+    {% for change in changes %}
+        <li>{{ change.label }}: {{ change.old }} &rarr; {{ change.new }}</li>
+    {% endfor %}
+</ul>
+{% if event_start %}
+    <p>The event now takes place on {{ event_start|date:"d.m.Y H:i" }}.</p>
+{% endif %}
+<p>
+    If you can no longer attend, you can cancel your registration:
+    <a href="{{ email.get_host }}{% url 'a4registrations:cancel' token=receiver.cancel_token %}">Cancel registration</a>
+</p>
+{% endblock %}
+
+{% block content_text %}
+the following event you are registered for has changed:
+
+{{ event_title }}
+
+{% for change in changes %}
+{{ change.label }}: {{ change.old }} -> {{ change.new }}
+{% endfor %}
+
+{% if event_start %}The event now takes place on {{ event_start|date:"d.m.Y H:i" }}.
+{% endif %}
+If you can no longer attend, you can cancel your registration:
+{{ email.get_host }}{% url 'a4registrations:cancel' token=receiver.cancel_token %}
+{% endblock %}
+
+{% block cta_url %}{{ event_url }}{% endblock %}
+{% block cta_label %}Show event{% endblock %}
+
+{% block reason %}
+You are receiving this email because you registered for the event above. This email is part of the registration and cannot be unsubscribed from.
+{% endblock %}
