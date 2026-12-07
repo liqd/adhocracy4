@@ -14,9 +14,8 @@ This project (not yet) adheres to [Semantic Versioning](https://semver.org/spec/
 ### Changed
 
 - [breaking change] deps: declare react, react-dom, react-leaflet and
-  @react-leaflet/core as peer dependencies, supporting React 18/19 and
-  react-leaflet 4/5 (v5 requires React 19). Consumers must provide a matching
-  pair and may need a peer override for React 19 with react-leaflet 4.
+  @react-leaflet/core as peer dependencies. Supported pairs are React 18 with
+  react-leaflet 4 and React 19 with react-leaflet 5.
 
 ### Fixed
 
