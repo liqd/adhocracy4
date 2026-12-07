@@ -12,7 +12,7 @@
 
 {% block content %}
     <div class="container">
-        <div class="offset-lg-3 col-lg-6">
+        <div class="offset-lg-3 col-lg-6" style="padding-bottom: 4rem">
             {% if error %}
                 <h1>{% translate "Registration not confirmed" %}</h1>
                 <div class="message message--error" role="alert" aria-live="assertive">
@@ -33,7 +33,12 @@
                     {% if event_start and event_description %}<br />{% endif %}
                     {{ event_description }}
                 </p>
-                <a href="{{ event_url }}" class="btn btn--light button button--light">{% translate "To the event" %}</a>
+                <div class="form-actions u-spacer-top">
+                    <div class="form-actions__left"></div>
+                    <div class="form-actions__right">
+                        <a href="{{ event_url }}" class="button btn btn--primary">{% translate "To the event" %}</a>
+                    </div>
+                </div>
             {% endif %}
         </div>
     </div>
