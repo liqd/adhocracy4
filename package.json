@@ -32,14 +32,15 @@
     "lodash.debounce": "4.0.8",
     "maplibregl-mapbox-request-transformer": "0.0.3",
     "react-flip-move": "3.0.5",
-    "react-leaflet": "4.2.1",
     "react-markdown": "9.0.3",
     "react-slick": "0.30.3",
     "shpjs": "6.1.0"
   },
   "peerDependencies": {
+    "@react-leaflet/core": "^2.1.0 || ^3.0.0",
     "react": "^18.0.0 || ^19.0.0",
-    "react-dom": "^18.0.0 || ^19.0.0"
+    "react-dom": "^18.0.0 || ^19.0.0",
+    "react-leaflet": "^4.2.1 || ^5.0.0"
   },
   "devDependencies": {
     "@babel/plugin-transform-runtime": "7.29.0",
@@ -68,7 +69,8 @@
     "lint-staged": "15.5.2",
     "pretty-format": "29.7.0",
     "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "react-dom": "18.3.1",
+    "react-leaflet": "4.2.1"
   },
   "repository": {
     "type": "git",

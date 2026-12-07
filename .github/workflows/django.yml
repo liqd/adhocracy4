@@ -141,3 +141,23 @@ jobs:
           pnpm install --no-frozen-lockfile
       - name: Run frontend tests
         run: pnpm testNoCov
+
+  frontend-react-19-leaflet-5:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.8.0
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: 'pnpm'
+      - name: Install dependencies with React 19 and react-leaflet 5
+        run: |
+          node -e "const fs = require('fs'); const p = JSON.parse(fs.readFileSync('package.json')); p.devDependencies.react = '19'; p.devDependencies['react-dom'] = '19'; p.devDependencies['react-leaflet'] = '5.0.0'; p.devDependencies['@react-leaflet/core'] = '3.0.0'; fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + '\n')"
+          pnpm install --no-frozen-lockfile
+      - name: Run frontend tests
+        run: pnpm testNoCov
