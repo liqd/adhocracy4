@@ -12,6 +12,11 @@ This project (not yet) adheres to [Semantic Versioning](https://semver.org/spec/
 - captcha: add reusable Cap captcha field, widget and poll component
 
 ### Changed
+
+- [breaking change] deps: allow React 18 and 19 by declaring react and
+  react-dom as peer dependencies. React 19 still uses react-leaflet 4, which
+  declares React 18 as peer; consumers may need a peer override.
+
 ### Fixed
 
 ## mB-v2611.2
