@@ -69,6 +69,12 @@ class Poll(module_models.Item):
 
 
 class Question(models.Model):
+    class QuestionType(models.TextChoices):
+        OPEN = "open", _("Open text")
+        SINGLE = "single", _("Single choice")
+        MULTIPLE = "multiple", _("Multiple choice")
+        LIKERT = "likert", _("Likert scale")
+
     label = models.CharField(max_length=255)
     help_text = models.CharField(
         max_length=250, blank=True, verbose_name=_("Explanation")
@@ -78,6 +84,13 @@ class Question(models.Model):
 
     multiple_choice = models.BooleanField(default=False)
     is_open = models.BooleanField(default=False)
+    is_likert = models.BooleanField(
+        default=False,
+        verbose_name=_("Likert scale"),
+        help_text=_(
+            "Participants rate a statement on a fixed five point agreement scale."
+        ),
+    )
     is_confidential = models.BooleanField(
         default=False,
         verbose_name=_("Confidential answers"),
@@ -108,6 +121,24 @@ class Question(models.Model):
     image_alt_text = ImageAltTextField(image_name=_("Question image"))
 
     @property
+    def question_type(self):
+        """Return the canonical answer type derived from the stored flags."""
+        if self.is_likert:
+            return self.QuestionType.LIKERT
+        if self.is_open:
+            return self.QuestionType.OPEN
+        if self.multiple_choice:
+            return self.QuestionType.MULTIPLE
+        return self.QuestionType.SINGLE
+
+    @property
+    def likert_scale_choices(self):
+        return self.choices.filter(is_likert_no_answer=False)
+
+    def get_likert_no_answer_choice(self):
+        return self.choices.filter(is_likert_no_answer=True).first()
+
+    @property
     def has_other_option(self):
         return self.choices.filter(is_other_choice=True).exists()
 
@@ -117,6 +148,16 @@ class Question(models.Model):
         return None
 
     def clean(self, *args, **kwargs):
+        if self.is_likert:
+            if self.is_open:
+                raise ValidationError(
+                    {"is_likert": _("Likert questions cannot have open answers.")}
+                )
+            elif self.multiple_choice:
+                raise ValidationError(
+                    {"is_likert": _("Likert questions cannot have multiple choices.")}
+                )
+
         if self.is_open:
             if self.multiple_choice:
                 raise ValidationError(
@@ -231,12 +272,32 @@ class Choice(models.Model):
     )
 
     is_other_choice = models.BooleanField(default=False)
+    is_likert_no_answer = models.BooleanField(
+        default=False,
+        verbose_name=_("No answer option"),
+        help_text=_(
+            "Only for Likert scales: shown separately from the scale and "
+            "excluded from the scale results."
+        ),
+    )
 
     weight = models.SmallIntegerField()
 
     objects = ChoiceQuerySet.as_manager()
 
     def clean(self, *args, **kwargs):
+        if self.is_likert_no_answer and not self.question.is_likert:
+            raise ValidationError(
+                {
+                    "is_likert_no_answer": _(
+                        "Only Likert questions can have a no answer option."
+                    )
+                }
+            )
+        if self.question.is_likert and self.is_other_choice:
+            raise ValidationError(
+                {"is_other_choice": _("Likert questions cannot have other choices.")}
+            )
         if self.question.is_open:
             raise ValidationError({"label": _("Open questions cannot have choices.")})
         elif self.is_other_choice:
