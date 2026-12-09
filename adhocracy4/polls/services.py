@@ -164,7 +164,9 @@ class PollUpdateService:
             return bool(getattr(existing, name)) if existing else False
 
         choice_ids = [
-            choice.get("id") for choice in choices if choice.get("id") is not None
+            _choice_id(choice.get("id"))
+            for choice in choices
+            if choice.get("id") is not None
         ]
         if len(choice_ids) != len(set(choice_ids)):
             q_error.setdefault("is_likert", []).append(

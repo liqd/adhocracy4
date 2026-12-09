@@ -899,3 +899,20 @@ def test_same_type_reset_retry_does_not_delete_new_answers(
     response = update_poll(apiclient, admin, poll, data)
     assert response.status_code == status.HTTP_200_OK
     assert Answer.objects.filter(pk=answer.pk).exists()
+
+
+@pytest.mark.django_db
+def test_likert_rejects_duplicate_string_and_numeric_choice_ids(
+    apiclient, admin, poll_factory, likert_question_factory, likert_choice_factory
+):
+    poll = poll_factory()
+    question = likert_question_factory(poll=poll)
+    for index, label in enumerate(LIKERT_LABELS):
+        likert_choice_factory(question=question, label=label, weight=index)
+
+    payload = likert_payload(question)
+    payload["choices"][1]["id"] = str(payload["choices"][0]["id"])
+
+    response = update_poll(apiclient, admin, poll, payload)
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
