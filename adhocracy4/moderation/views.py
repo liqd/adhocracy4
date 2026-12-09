@@ -130,24 +130,11 @@ class ModerationDashboardView(LoginRequiredMixin, generic.TemplateView):
             projects.sort(key=lambda project: project.created, reverse=True)
 
         now = timezone.now()
+        report_stats = utils.get_report_stats_by_project(projects)
         for project in projects:
-            project.unread_count = utils.get_moderation_queryset(
-                project, utils.CONTENT_TYPE_ALL, utils.STATE_UNREAD
-            ).count()
-            project.total_count = utils.get_moderation_queryset(
-                project, utils.CONTENT_TYPE_ALL, utils.STATE_ALL
-            ).count()
-            project.resolved_count = utils.get_moderation_queryset(
-                project, utils.CONTENT_TYPE_ALL, utils.STATE_RESOLVED
-            ).count()
-            project.open_count = project.total_count - project.resolved_count
-            project.report_count, project.last_report_at = utils.get_report_stats(
-                project
-            )
-            phase = project.active_phase_ends_next
-            project.remaining_days = (
-                max((phase.end_date - now).days, 0) if phase else None
-            )
+            stats = report_stats[project.pk]
+            project.report_count = stats["count"]
+            project.last_report_at = stats["last"]
 
         if sort == "reports":
             projects.sort(
@@ -156,6 +143,19 @@ class ModerationDashboardView(LoginRequiredMixin, generic.TemplateView):
                     project.last_report_at,
                 ),
                 reverse=True,
+            )
+
+        counts = utils.get_moderation_counts_by_project(projects)
+        phase_ends = utils.get_active_phase_ends_by_project(projects, now)
+        for project in projects:
+            project_counts = counts[project.pk]
+            project.unread_count = project_counts["unread"]
+            project.total_count = project_counts["total"]
+            project.resolved_count = project_counts["resolved"]
+            project.open_count = project.total_count - project.resolved_count
+            phase_end = phase_ends.get(project.pk)
+            project.remaining_days = (
+                max((phase_end - now).days, 0) if phase_end else None
             )
 
         context.update(

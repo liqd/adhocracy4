@@ -6,8 +6,13 @@ from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import CharField
 from django.db.models import Count
+from django.db.models import Max
+from django.db.models import Min
+from django.db.models import OuterRef
 from django.db.models import Q
+from django.db.models import Subquery
 from django.db.models import Value
+from django.utils import timezone
 from django.utils.text import Truncator
 from django.utils.translation import gettext as _
 
@@ -48,7 +53,9 @@ def get_moderated_projects(user):
         return Project.objects.none()
 
     if user.is_superuser:
-        return Project.objects.select_related("organisation").order_by("name")
+        return Project.objects.select_related(
+            "organisation", "administrative_district"
+        ).order_by("name")
 
     query = Q(moderators=user) | Q(group__in=user.groups.all())
 
@@ -57,11 +64,13 @@ def get_moderated_projects(user):
         query |= Q(organisation__in=initiator_organisations.all())
     elif user.is_staff:
         # The default organisation implementation treats staff as initiators.
-        return Project.objects.select_related("organisation").order_by("name")
+        return Project.objects.select_related(
+            "organisation", "administrative_district"
+        ).order_by("name")
 
     return (
         Project.objects.filter(query)
-        .select_related("organisation")
+        .select_related("organisation", "administrative_district")
         .distinct()
         .order_by("name")
     )
@@ -107,13 +116,17 @@ def _filter_state(queryset, state):
     return queryset
 
 
-def _comment_rows(project, state):
-    comments = (
-        Comment.objects.filter(project=project)
+def _comment_base_queryset(project_ids):
+    return (
+        Comment.objects.filter(project_id__in=project_ids)
         .exclude(is_moderation_feedback=True)
         .exclude(is_removed=True)
         .exclude(is_censored=True)
     )
+
+
+def _comment_rows(project, state):
+    comments = _comment_base_queryset([project.pk])
     comments = _filter_state(comments, state)
     return (
         comments.annotate(
@@ -124,8 +137,12 @@ def _comment_rows(project, state):
     )
 
 
+def _item_base_queryset(model, project_ids):
+    return model.objects.filter(module__project_id__in=project_ids)
+
+
 def _item_rows(model, project, state):
-    items = model.objects.filter(module__project=project)
+    items = _item_base_queryset(model, [project.pk])
     items = _filter_state(items, state)
     return (
         items.annotate(
@@ -366,6 +383,103 @@ def get_report_stats(project):
         )
     latest = reports.order_by("-created").values_list("created", flat=True).first()
     return reports.count(), latest
+
+
+def _report_sources(project_ids):
+    yield (
+        ContentType.objects.get_for_model(Comment),
+        Comment.objects.filter(project_id__in=project_ids),
+        "project_id",
+    )
+    for model in get_item_models():
+        yield (
+            ContentType.objects.get_for_model(model),
+            model.objects.filter(module__project_id__in=project_ids),
+            "module__project_id",
+        )
+
+
+def get_moderation_counts_by_project(projects):
+    """Return moderation counts for all given projects in bulk."""
+    project_ids = [project.pk for project in projects]
+    counts = {
+        project_id: {"total": 0, "unread": 0, "resolved": 0}
+        for project_id in project_ids
+    }
+    if not project_ids:
+        return counts
+
+    sources = [("project_id", _comment_base_queryset(project_ids))]
+    for model in get_item_models():
+        sources.append(("module__project_id", _item_base_queryset(model, project_ids)))
+
+    for group_field, queryset in sources:
+        rows = queryset.values(group_field).annotate(
+            total=Count("pk"),
+            unread=Count("pk", filter=Q(is_resolved=False)),
+            resolved=Count("pk", filter=Q(is_resolved=True)),
+        )
+        for row in rows:
+            project_counts = counts[row[group_field]]
+            project_counts["total"] += row["total"]
+            project_counts["unread"] += row["unread"]
+            project_counts["resolved"] += row["resolved"]
+    return counts
+
+
+def get_report_stats_by_project(projects):
+    """Return report count and latest report per project in bulk."""
+    project_ids = [project.pk for project in projects]
+    stats = {project_id: {"count": 0, "last": None} for project_id in project_ids}
+    if not project_ids:
+        return stats
+
+    for content_type, queryset, project_field in _report_sources(project_ids):
+        rows = (
+            Report.objects.filter(
+                content_type=content_type,
+                object_pk__in=queryset.values("pk"),
+            )
+            .annotate(
+                project_id=Subquery(
+                    queryset.filter(pk=OuterRef("object_pk")).values(project_field)[:1]
+                )
+            )
+            .values("project_id")
+            .annotate(count=Count("pk"), last=Max("created"))
+        )
+        for row in rows:
+            project_stats = stats.get(row["project_id"])
+            if project_stats is None:
+                continue
+            project_stats["count"] += row["count"]
+            if row["last"] and (
+                project_stats["last"] is None or row["last"] > project_stats["last"]
+            ):
+                project_stats["last"] = row["last"]
+    return stats
+
+
+def get_active_phase_ends_by_project(projects, now=None):
+    """Return the end date of the active phase that ends next per project."""
+    from adhocracy4.phases.models import Phase
+
+    project_ids = [project.pk for project in projects]
+    if not project_ids:
+        return {}
+
+    now = now or timezone.now()
+    return dict(
+        Phase.objects.filter(
+            module__project_id__in=project_ids,
+            module__is_draft=False,
+            start_date__lte=now,
+            end_date__gt=now,
+        )
+        .values("module__project_id")
+        .annotate(next_end=Min("end_date"))
+        .values_list("module__project_id", "next_end")
+    )
 
 
 def get_report_count(project):
