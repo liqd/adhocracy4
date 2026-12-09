@@ -47,6 +47,7 @@ const TRANSLATED = {
 const hasQuestionErrors = (errors) => {
   if (!errors) return false
   return Object.entries(errors).some(([field, value]) => {
+    if (field === 'reset_required') return false
     if (field === 'choices') {
       return Array.isArray(value) && value.some((choice) => (
         choice && Object.values(choice).some((entry) => (
@@ -108,8 +109,14 @@ export const PollManagement = (props) => {
   // restores the saved choice (and therefore its votes) instead of creating
   // a new one.
   const removedNoAnswerChoicesRef = useRef({})
+  // Latest questions for async handlers that must not use a stale closure.
+  const questionsRef = useRef([])
   // Bumped on every edit so a late save response cannot overwrite newer edits.
   const editRevisionRef = useRef(0)
+
+  useEffect(() => {
+    questionsRef.current = questions
+  }, [questions])
 
   useEffect(() => {
     setLoaded(false)
@@ -356,28 +363,35 @@ export const PollManagement = (props) => {
   }
 
   const handleNoAnswerToggle = () => {
-    setQuestions((prev) => prev.map((question, i) => {
-      if (i !== expandedIndex) return question
-      const noAnswerChoice = question.choices.find(
-        (choice) => choice.is_likert_no_answer
-      )
+    const question = questions[expandedIndex]
+    if (!question) return
+    const noAnswerChoice = question.choices.find(
+      (choice) => choice.is_likert_no_answer
+    )
+    let savedChoice = null
+    if (noAnswerChoice) {
+      if (noAnswerChoice.id) {
+        removedNoAnswerChoicesRef.current[question.key] = noAnswerChoice
+      }
+    } else {
+      savedChoice = removedNoAnswerChoicesRef.current[question.key]
+      delete removedNoAnswerChoicesRef.current[question.key]
+    }
+
+    setQuestions((prev) => prev.map((item, i) => {
+      if (i !== expandedIndex) return item
       if (noAnswerChoice) {
-        if (noAnswerChoice.id) {
-          removedNoAnswerChoicesRef.current[question.key] = noAnswerChoice
-        }
         return {
-          ...question,
-          choices: question.choices.filter(
+          ...item,
+          choices: item.choices.filter(
             (choice) => !choice.is_likert_no_answer
           )
         }
       }
-      const savedChoice = removedNoAnswerChoicesRef.current[question.key]
-      delete removedNoAnswerChoicesRef.current[question.key]
       return {
-        ...question,
+        ...item,
         choices: [
-          ...question.choices,
+          ...item.choices,
           savedChoice ||
             createLikertChoice(django.gettext('No answer'), true)
         ]
@@ -540,11 +554,57 @@ export const PollManagement = (props) => {
     api.poll.change(payload, props.pollId)
       .done((response) => {
         setAlert({ type: 'success', message: TRANSLATED.updated })
-        setPendingReset(null)
         if (props.reloadOnSuccess) updateDashboard()
         // Ignore a response that arrives after further edits: the local state
         // is newer than the saved poll, so it must stay untouched and dirty.
-        if (editRevisionRef.current !== submittedRevision) return
+        if (editRevisionRef.current !== submittedRevision) {
+          // The server consumed the reset authorization and created IDs for the
+          // submitted questions/choices. Merge those IDs into the newer local
+          // edits instead of replacing them, so a later save cannot delete the
+          // saved choices and their votes.
+          const savedByQuestionKey = new Map(
+            questionsToSubmit.map((question, index) => [
+              question.key,
+              response.questions[index]
+            ])
+          )
+          const submittedChoiceKeysByQuestion = new Map(
+            questionsToSubmit.map((question) => [
+              question.key,
+              (question.choices || []).map((choice) => choice.key)
+            ])
+          )
+          const consumedResetKeys = new Set(
+            questionsToSubmit
+              .filter((question) => question.reset_answers)
+              .map((question) => question.key)
+          )
+          setQuestions((prev) => prev.map((question) => {
+            const savedQuestion = savedByQuestionKey.get(question.key)
+            const submittedChoiceKeys = submittedChoiceKeysByQuestion.get(question.key)
+            if (!savedQuestion || !submittedChoiceKeys) return question
+            const savedIdsByChoiceKey = new Map()
+            submittedChoiceKeys.forEach((choiceKey, index) => {
+              const savedChoice = savedQuestion.choices?.[index]
+              if (choiceKey && savedChoice && savedChoice.id != null) {
+                savedIdsByChoiceKey.set(choiceKey, savedChoice.id)
+              }
+            })
+            return {
+              ...question,
+              id: question.id ?? savedQuestion.id,
+              reset_answers: consumedResetKeys.has(question.key)
+                ? false
+                : question.reset_answers,
+              choices: question.choices.map((choice) => {
+                const savedId = savedIdsByChoiceKey.get(choice.key)
+                return savedId != null ? { ...choice, id: savedId } : choice
+              })
+            }
+          }))
+          return
+        }
+        setPendingReset(null)
         const normalized = response.questions.map((question) => ({
           ...normalizeQuestion(question),
           image_base64: null
@@ -578,29 +638,61 @@ export const PollManagement = (props) => {
         } else if (parsed) {
           messages = collectErrorMessages([parsed])
         }
-        setErrors(questionErrors)
+        const storedErrors = questionErrors.map((questionError) => {
+          if (!questionError || !questionError.reset_required) return questionError
+          const rest = { ...questionError }
+          delete rest.reset_required
+          return rest
+        })
+        const errorsByQuestionKey = new Map()
+        questionsToSubmit.forEach((question, index) => {
+          const error = storedErrors[index]
+          if (error && Object.keys(error).length > 0) {
+            errorsByQuestionKey.set(question.key, error)
+          }
+        })
+        const errorsInCurrentOrder = questionsRef.current.map(
+          (question) => errorsByQuestionKey.get(question.key) || {}
+        )
 
         const resetIndex = questionErrors.findIndex(
           (error) => error && error.reset_required
         )
-        if (resetIndex !== -1 && questionsToSubmit[resetIndex]) {
+        if (resetIndex !== -1) {
           const resetQuestion = questionsToSubmit[resetIndex]
-          // The server is authoritative: refresh the local metadata so later
-          // type changes also ask for confirmation.
-          setQuestions((prev) => prev.map((question) => (
-            question.key === resetQuestion.key
-              ? { ...question, hasResponses: true }
-              : question
-          )))
-          setPendingReset({ questionKey: resetQuestion.key })
-          setExpandedKey(resetQuestion.key)
-          focusErrorRef.current = false
-        } else {
-          const firstErrorIndex = questionErrors.findIndex(hasQuestionErrors)
-          if (firstErrorIndex !== -1 && questionsToSubmit[firstErrorIndex]) {
-            setExpandedKey(questionsToSubmit[firstErrorIndex].key)
-            focusErrorRef.current = true
+          const currentQuestion = resetQuestion
+            ? questionsRef.current.find(
+              (question) => question.key === resetQuestion.key
+            )
+            : null
+          if (currentQuestion) {
+            setErrors(errorsInCurrentOrder)
+            // The server is authoritative: refresh the local metadata so later
+            // type changes also ask for confirmation.
+            setQuestions((prev) => prev.map((question) => (
+              question.key === resetQuestion.key
+                ? { ...question, hasResponses: true }
+                : question
+            )))
+            setPendingReset({ questionKey: resetQuestion.key })
+            setExpandedKey(resetQuestion.key)
+            focusErrorRef.current = false
+            setAlert(null)
+            return
           }
+          // The question was deleted while the save was pending. Keep a visible
+          // failure message and do not attach obsolete positional errors.
+          setAlert({ type: 'danger', message: TRANSLATED.updateFailed })
+          return
+        }
+
+        setErrors(errorsInCurrentOrder)
+        const firstErrorQuestion = questionsRef.current.find(
+          (question) => hasQuestionErrors(errorsByQuestionKey.get(question.key))
+        )
+        if (firstErrorQuestion) {
+          setExpandedKey(firstErrorQuestion.key)
+          focusErrorRef.current = true
         }
 
         const status = xhr && xhr.status
@@ -633,6 +725,23 @@ export const PollManagement = (props) => {
   }
 
   const handleCancelReset = () => {
+    if (pendingReset) {
+      const index = questions.findIndex(
+        (question) => question.key === pendingReset.questionKey
+      )
+      if (index !== -1) {
+        setErrors((prev) => {
+          const next = [...prev]
+          if (next[index]) {
+            const cleared = { ...next[index] }
+            delete cleared.is_likert
+            delete cleared.reset_required
+            next[index] = cleared
+          }
+          return next
+        })
+      }
+    }
     setPendingReset(null)
   }
 

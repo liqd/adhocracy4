@@ -155,6 +155,14 @@ describe('<PollResults> Likert', () => {
     expect(noAnswer).toHaveClass('poll-likert-result__no-answer--selected')
     expect(noAnswer).toHaveTextContent('Selected')
   })
+
+  test('detects Likert from is_likert when questionType is absent', () => {
+    const { questionType, ...withoutType } = question
+    render(<PollResults question={{ ...withoutType, userChoices: [] }} />)
+
+    expect(screen.getByText('Agreement')).toBeInTheDocument()
+    expect(screen.getByText('Disagreement')).toBeInTheDocument()
+  })
 })
 
 describe('<PollLikertResults>', () => {
