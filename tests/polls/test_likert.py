@@ -321,7 +321,9 @@ def test_switch_open_question_to_likert_removes_open_answers(
     answer_factory(question=question, creator=user, answer="Old answer")
     assert Answer.objects.filter(question=question).count() == 1
 
-    response = update_poll(apiclient, admin, poll, likert_payload(question))
+    payload = likert_payload(question)
+    payload["reset_answers"] = True
+    response = update_poll(apiclient, admin, poll, payload)
 
     assert response.status_code == status.HTTP_200_OK
     question.refresh_from_db()
@@ -384,3 +386,118 @@ def test_legacy_update_preserves_likert_no_answer_flag(
     no_answer.refresh_from_db()
     assert no_answer.is_likert_no_answer is True
     assert question.likert_scale_choices.count() == 5
+
+
+@pytest.mark.django_db
+def test_type_change_with_responses_requires_reset(
+    user,
+    apiclient,
+    admin,
+    poll_factory,
+    question_factory,
+    choice_factory,
+    vote_factory,
+):
+    poll = poll_factory()
+    question = question_factory(poll=poll, multiple_choice=True)
+    choices = [choice_factory(question=question) for _ in range(2)]
+    vote_factory(choice=choices[0], creator=user)
+
+    payload = likert_payload()
+    payload["id"] = question.pk
+    payload["label"] = question.label
+
+    response = update_poll(apiclient, admin, poll, payload)
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "is_likert" in response.data["questions"][0]
+
+    payload["reset_answers"] = True
+    response = update_poll(apiclient, admin, poll, payload)
+    assert response.status_code == status.HTTP_200_OK
+    question.refresh_from_db()
+    assert question.is_likert is True
+    assert Vote.objects.filter(choice__question=question).count() == 0
+
+
+@pytest.mark.django_db
+def test_likert_rejects_duplicate_choice_ids(
+    apiclient, admin, poll_factory, likert_question_factory, likert_choice_factory
+):
+    poll = poll_factory()
+    question = likert_question_factory(poll=poll)
+    for index, label in enumerate(LIKERT_LABELS):
+        likert_choice_factory(question=question, label=label, weight=index)
+
+    payload = likert_payload(question)
+    payload["choices"][1]["id"] = payload["choices"][0]["id"]
+
+    response = update_poll(apiclient, admin, poll, payload)
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "Duplicate" in str(response.data)
+
+
+@pytest.mark.django_db
+def test_legacy_update_clears_no_answer_flag_when_leaving_likert(
+    apiclient,
+    admin,
+    poll_factory,
+    likert_question_factory,
+    likert_choice_factory,
+    likert_no_answer_choice_factory,
+):
+    poll = poll_factory()
+    question = likert_question_factory(poll=poll)
+    for index, label in enumerate(LIKERT_LABELS):
+        likert_choice_factory(question=question, label=label, weight=index)
+    no_answer = likert_no_answer_choice_factory(question=question, weight=5)
+
+    choices = [
+        {"id": choice.pk, "label": choice.label, "is_other_choice": False}
+        for choice in question.choices.order_by("weight", "id")
+    ]
+    data = {
+        "id": question.pk,
+        "label": question.label,
+        "help_text": "",
+        "questionType": "single",
+        "is_open": False,
+        "multiple_choice": False,
+        "choices": choices,
+    }
+
+    response = update_poll(apiclient, admin, poll, data)
+
+    assert response.status_code == status.HTTP_200_OK
+    no_answer.refresh_from_db()
+    assert no_answer.is_likert_no_answer is False
+
+
+@pytest.mark.django_db
+def test_has_responses_for_editors_when_results_hidden(
+    apiclient,
+    admin,
+    user,
+    poll_factory,
+    likert_question_factory,
+    likert_choice_factory,
+    vote_factory,
+):
+    poll = poll_factory(hide_results_until_finished=True)
+    question = likert_question_factory(poll=poll)
+    choice = likert_choice_factory(question=question)
+    vote_factory(choice=choice, creator=user)
+
+    url = reverse("polls-detail", kwargs={"pk": poll.pk})
+
+    apiclient.force_authenticate(user=admin)
+    response = apiclient.get(url, format="json")
+    assert response.status_code == status.HTTP_200_OK
+    data = response.data["questions"][0]
+    assert data["hasResponses"] is True
+    assert data["totalVoteCount"] == 0
+
+    apiclient.force_authenticate(user=user)
+    response = apiclient.get(url, format="json")
+    assert response.status_code == status.HTTP_200_OK
+    assert response.data["questions"][0]["hasResponses"] is False

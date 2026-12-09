@@ -80,6 +80,7 @@ class QuestionSerializer(serializers.ModelSerializer):
     totalAnswerCount = serializers.SerializerMethodField(
         method_name="get_total_answer_count"
     )
+    hasResponses = serializers.SerializerMethodField(method_name="get_has_responses")
     image_base64 = serializers.CharField(
         required=False, allow_blank=True, allow_null=True, write_only=True
     )
@@ -113,6 +114,7 @@ class QuestionSerializer(serializers.ModelSerializer):
             "totalVoteCount",
             "totalVoteCountMulti",
             "totalAnswerCount",
+            "hasResponses",
         )
 
     def get_image_url(self, question):
@@ -227,6 +229,21 @@ class QuestionSerializer(serializers.ModelSerializer):
         if question.poll.results_hidden:
             return 0
         return getattr(question, "answer_count", -1)
+
+    def get_has_responses(self, question):
+        """Return whether a question has responses, visible to poll editors only.
+
+        This lets the dashboard warn before changing the question type even when
+        result counts are hidden, without exposing the counts publicly.
+        """
+        request = self.context.get("request")
+        if not request:
+            return False
+        if not request.user.has_perm("a4polls.change_poll", question.poll.module):
+            return False
+        return bool(
+            getattr(question, "vote_count", 0) or getattr(question, "answer_count", 0)
+        )
 
     def validate(self, data):
         image_base64 = data.get("image_base64")

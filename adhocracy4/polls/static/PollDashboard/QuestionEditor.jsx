@@ -229,6 +229,7 @@ export const QuestionEditor = (props) => {
               value={choice.label}
               onChange={(e) => props.onChoiceLabelChange(actualIndex, e.target.value)}
               aria-invalid={choiceErrors.label ? 'true' : 'false'}
+              required
             />
             <FormFieldError
               id={'id_error-choice-' + choice.key}
