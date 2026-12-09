@@ -145,6 +145,7 @@ class ModerationCommentFeedbackForm(forms.Form):
             content_object=self.item,
             creator=user,
             comment=self.cleaned_data["feedback_text"],
+            is_moderation_feedback=True,
             is_reviewed=True,
         )
         comment.save()

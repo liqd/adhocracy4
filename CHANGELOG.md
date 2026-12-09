@@ -20,6 +20,8 @@ This project (not yet) adheres to [Semantic Versioning](https://semver.org/spec/
   comments.
 - moderation: close the feedback dialog after saving and prevent duplicate
   submissions.
+- moderation: list comment replies as separate items and keep moderator
+  feedback for a comment in the parent card.
 - moderation: update filter counts and tab links when filtering by content
   type, and submit the project overview sorting on change.
 - moderation: make "unread" contain all open items and update counts when

@@ -76,14 +76,23 @@ def is_comment_item(item):
     return isinstance(item, Comment)
 
 
+def is_reply_comment(item):
+    """Return if the comment is a reply to another comment."""
+    if not isinstance(item, Comment):
+        return False
+    comment_ct = ContentType.objects.get_for_model(Comment)
+    return item.content_type_id == comment_ct.id
+
+
 def supports_feedback(item):
     """Return if feedback can be given for the item.
 
     Comments do not have official feedback fields. Feedback for a comment is
-    stored as a child comment instead.
+    stored as a child comment instead. Replies cannot receive feedback, since
+    the discussion has only one reply level.
     """
     if isinstance(item, Comment):
-        return True
+        return not is_reply_comment(item)
     field_names = {field.name for field in item._meta.get_fields()}
     return "moderator_status" in field_names or "moderator_feedback_text" in field_names
 
@@ -99,10 +108,9 @@ def _filter_state(queryset, state):
 
 
 def _comment_rows(project, state):
-    comment_ct = ContentType.objects.get_for_model(Comment)
     comments = (
         Comment.objects.filter(project=project)
-        .exclude(content_type=comment_ct)
+        .exclude(is_moderation_feedback=True)
         .exclude(is_removed=True)
         .exclude(is_censored=True)
     )
@@ -239,12 +247,7 @@ def _shorten(text):
 
 
 def _comment_feedback(item):
-    """Return child comments that act as feedback for a comment.
-
-    Feedback on comments is stored as a child comment that is created as
-    already reviewed. Replies are not reviewed and must not be shown as
-    moderation feedback.
-    """
+    """Return moderation feedback stored as child comments."""
     return [
         {
             "author": _creator_name(comment),
@@ -252,13 +255,29 @@ def _comment_feedback(item):
             "text": transforms.clean_html_all(comment.comment),
         }
         for comment in item.child_comments.all()
-        if comment.is_reviewed and not comment.is_censored and not comment.is_removed
+        if comment.is_moderation_feedback
+        and not comment.is_censored
+        and not comment.is_removed
     ]
+
+
+def _comment_parent(item):
+    """Return display information for the parent of a reply."""
+    parent = item.content_object
+    if not isinstance(parent, Comment):
+        return None
+    text = Truncator(transforms.clean_html_all(parent.comment)).chars(80)
+    return {
+        "author": _creator_name(parent),
+        "detail_url": parent.get_absolute_url(),
+        "short_text": text,
+    }
 
 
 def build_moderation_item(item):
     """Create the template representation of a comment or item."""
     is_comment = isinstance(item, Comment)
+    is_reply = is_reply_comment(item)
     if is_comment:
         title = ""
         text = transforms.clean_html_all(item.comment)
@@ -266,6 +285,7 @@ def build_moderation_item(item):
         status = ""
         feedback_items = _comment_feedback(item)
         feedback = "\n".join(feedback["text"] for feedback in feedback_items)
+        parent = _comment_parent(item) if is_reply else None
         is_blocked = item.is_blocked
         is_highlighted = item.is_moderator_marked
         image = None
@@ -276,6 +296,7 @@ def build_moderation_item(item):
         status = _moderator_status(item)
         feedback = transforms.clean_html_field(_moderator_feedback(item))
         feedback_items = []
+        parent = None
         is_blocked = False
         is_highlighted = False
         image = getattr(item, "image", None)
@@ -311,6 +332,8 @@ def build_moderation_item(item):
         "status": status,
         "status_value": (getattr(item, "moderator_status", "") or "").lower(),
         "is_comment": is_comment,
+        "is_reply": is_reply,
+        "parent": parent,
         "feedback": feedback,
         "feedback_items": feedback_items,
         "num_reports": getattr(item, "_report_count", 0),

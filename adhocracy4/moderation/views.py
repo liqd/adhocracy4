@@ -459,9 +459,11 @@ class ModerationItemEditView(
         return source.get("feedback") == "1"
 
     def _get_form(self, item, data=None):
+        if self._is_feedback(data):
+            if not utils.supports_feedback(item):
+                raise Http404
+            return forms.ModerationCommentFeedbackForm(data=data, item=item)
         if utils.is_comment_item(item):
-            if self._is_feedback(data):
-                return forms.ModerationCommentFeedbackForm(data=data, item=item)
             return forms.ModerationCommentEditForm(data=data, item=item)
         return forms.ModerationItemFeedbackForm(data=data, item=item)
 

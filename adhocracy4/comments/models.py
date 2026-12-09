@@ -42,6 +42,8 @@ class Comment(base.UserGeneratedContentModel):
     comment_categories = models.CharField(blank=True, max_length=256)
     last_discussed = models.DateTimeField(blank=True, null=True, editable=False)
     is_moderator_marked = models.BooleanField(default=False)
+    # true if the comment was created as moderation feedback in the dashboard
+    is_moderation_feedback = models.BooleanField(default=False)
     # used in moderation dashboard, indicates if comment is marked as read by moderator
     is_reviewed = models.BooleanField(default=False)
     is_resolved = models.BooleanField(default=False)
