@@ -347,18 +347,14 @@ class PollSerializer(serializers.ModelSerializer):
 
         with transaction.atomic():
             if questions_data:
-                question_ids = []
-                for question_data in questions_data:
-                    try:
-                        question_ids.append(int(question_data.get("id")))
-                    except (TypeError, ValueError):
-                        continue
-                if question_ids:
-                    list(
-                        Question.objects.select_for_update()
-                        .filter(id__in=question_ids, poll=instance)
-                        .order_by("id")
-                    )
+                # Lock every question of the poll in a stable order, including
+                # questions removed by this request. Votes lock their questions
+                # in the same order, so deletes cannot form a lock cycle.
+                list(
+                    Question.objects.select_for_update()
+                    .filter(poll=instance)
+                    .order_by("id")
+                )
                 service.validate_questions(questions_data)
 
             service.update_allow_unregistered(validated_data)
