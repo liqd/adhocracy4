@@ -383,6 +383,11 @@ def test_feedback_for_comments_is_stored_as_child_comment(
     comment_rows = [row for row in rows if row["item_type"] == "a4comments.comment"]
     assert child.pk not in [row["pk"] for row in comment_rows]
 
+    child_item = utils.build_moderation_item(child)
+    assert child_item["is_reply"] is True
+    assert child_item["can_delete"] is True
+    assert child_item["can_edit_feedback"] is False
+
 
 @pytest.mark.django_db
 def test_comment_feedback_stays_in_unread_filter(
@@ -568,21 +573,29 @@ def test_deleted_comments_are_not_listed(
 
 
 @pytest.mark.django_db
-def test_comment_feedback_only_contains_moderator_feedback(
+def test_comments_and_replies_are_listed_as_own_items(
     moderated_project, module_factory
 ):
     module = module_factory(project=moderated_project)
     idea = IdeaFactory(module=module)
-    comment = CommentFactory(content_object=idea)
-    ChildCommentFactory(
-        content_object=comment, comment="Official feedback", is_reviewed=True
-    )
-    ChildCommentFactory(content_object=comment, comment="A normal reply")
+    comment = CommentFactory(content_object=idea, comment="Top level")
+    reply = ChildCommentFactory(content_object=comment, comment="A normal reply")
 
-    item = utils.build_moderation_item(comment)
+    response_items = list(utils.get_moderation_queryset(moderated_project))
+    comment_pks = [
+        row["pk"]
+        for row in response_items
+        if row["item_type"] == "a4comments.comment"
+    ]
 
-    assert "Official feedback" in item["feedback"]
-    assert "A normal reply" not in item["feedback"]
+    assert comment.pk in comment_pks
+    assert reply.pk in comment_pks
+
+    reply_item = utils.build_moderation_item(reply)
+    assert reply_item["is_reply"] is True
+    assert reply_item["parent"]["author"] == utils._creator_name(comment)
+    assert reply_item["can_delete"] is True
+    assert reply_item["can_edit_feedback"] is False
 
 
 @pytest.mark.django_db
@@ -633,6 +646,42 @@ def test_delete_idea(client, user, moderated_project, module_factory):
     assert not idea.__class__.objects.filter(pk=idea.pk).exists()
     assert not Report.objects.filter(pk=report.pk).exists()
     assert response["HX-Trigger"]
+
+
+@pytest.mark.django_db
+def test_reply_cannot_receive_feedback(
+    client, user, moderated_project, module_factory
+):
+    module = module_factory(project=moderated_project)
+    idea = IdeaFactory(module=module)
+    comment = CommentFactory(content_object=idea)
+    reply = ChildCommentFactory(content_object=comment)
+    client.login(username=user.username, password="password")
+
+    response = client.get(
+        reverse(
+            "a4moderation:item-feedback",
+            kwargs={
+                "project_pk": moderated_project.pk,
+                "item_type": "a4comments.comment",
+                "pk": reply.pk,
+            },
+        )
+    )
+    edit_response = client.get(
+        reverse(
+            "a4moderation:item-edit",
+            kwargs={
+                "project_pk": moderated_project.pk,
+                "item_type": "a4comments.comment",
+                "pk": reply.pk,
+            },
+        ),
+        {"feedback": "1"},
+    )
+
+    assert response.status_code == 404
+    assert edit_response.status_code == 404
 
 
 @pytest.mark.django_db
