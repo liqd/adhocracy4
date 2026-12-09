@@ -410,6 +410,7 @@ def test_type_change_with_responses_requires_reset(
     response = update_poll(apiclient, admin, poll, payload)
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert "is_likert" in response.data["questions"][0]
+    assert response.data["questions"][0]["reset_required"]
 
     payload["reset_answers"] = True
     response = update_poll(apiclient, admin, poll, payload)

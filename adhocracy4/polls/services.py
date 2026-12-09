@@ -216,6 +216,7 @@ class PollUpdateService:
                         "Please confirm the reset."
                     )
                 )
+                q_error["reset_required"] = True
 
             if question_images_enabled:
                 image_data = q_data.get("image") or q_data.get("image_base64")
