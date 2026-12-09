@@ -187,3 +187,85 @@ def test_human_readable_poll_export_orders_by_participation(
         "Anonymous 2",
         "Respondent 3",
     ]
+
+
+@pytest.mark.django_db
+def test_human_readable_poll_export_likert_summary(
+    poll_factory,
+    likert_question_factory,
+    likert_choice_factory,
+    likert_no_answer_choice_factory,
+    vote_factory,
+    user_factory,
+):
+    poll = poll_factory()
+    question = likert_question_factory(poll=poll, label="I like this poll")
+    choices = [
+        likert_choice_factory(question=question, label=label, weight=index)
+        for index, label in enumerate(
+            [
+                "Strongly disagree",
+                "Disagree",
+                "Neither agree nor disagree",
+                "Agree",
+                "Strongly agree",
+            ]
+        )
+    ]
+    no_answer = likert_no_answer_choice_factory(
+        question=question, label="No answer", weight=5
+    )
+
+    for _ in range(3):
+        vote_factory(choice=choices[0], creator=user_factory())
+    for _ in range(2):
+        vote_factory(choice=choices[3], creator=user_factory())
+    vote_factory(choice=no_answer, creator=user_factory())
+
+    export_view = HumanReadablePollExportView(kwargs={"module": poll.module})
+    export_view._init_export_data()
+
+    assert export_view.get_header() == ["Respondent", "I like this poll"]
+    rows = list(export_view.export_rows())
+    assert len(rows) == 6
+
+    summary = export_view.get_likert_summary_rows()
+    assert summary[0] == ["I like this poll", "", "", ""]
+    assert summary[1] == ["Scale point", "Count", "Share", ""]
+    assert summary[2] == ["Strongly disagree", 3, "60.0 %", ""]
+    assert summary[3] == ["Disagree", 0, "0.0 %", ""]
+    assert summary[4] == ["Neither agree nor disagree", 0, "0.0 %", ""]
+    assert summary[5] == ["Agree", 2, "40.0 %", ""]
+    assert summary[6] == ["Strongly agree", 0, "0.0 %", ""]
+    assert summary[7] == ["No answer", 1, "16.7 %", ""]
+    assert summary[8] == ["Answered", 6, "", ""]
+
+
+@pytest.mark.django_db
+def test_human_readable_poll_export_adds_likert_summary_sheet(
+    poll_factory, likert_question_factory, likert_choice_factory
+):
+    import io
+    import zipfile
+
+    import xlsxwriter
+
+    poll = poll_factory()
+    question = likert_question_factory(poll=poll, label="Likert question")
+    for index in range(5):
+        likert_choice_factory(
+            question=question, label=f"Point {index + 1}", weight=index
+        )
+
+    export_view = HumanReadablePollExportView(kwargs={"module": poll.module})
+    export_view._init_export_data()
+
+    output = io.BytesIO()
+    workbook = xlsxwriter.Workbook(output, {"in_memory": True})
+    export_view.write_extra_worksheets(workbook)
+    workbook.close()
+
+    with zipfile.ZipFile(output) as archive:
+        workbook_xml = archive.read("xl/workbook.xml").decode()
+
+    assert "Likert summary" in workbook_xml

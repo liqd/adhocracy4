@@ -1,7 +1,9 @@
 import React, { useState, useCallback, useMemo } from 'react'
 import django from 'django'
 
+import { getQuestionType, QUESTION_TYPES } from '../PollDashboard/utils'
 import { ChoiceRow } from './ChoiceRow'
+import PollLikertResults from './PollLikertResults'
 import QuestionImage from './QuestionImage'
 
 const PollQuestionSlider = ({ answers, isUserAnswer }) => {
@@ -154,6 +156,10 @@ const PollResult = ({ question }) => {
         </p>
       </div>
     )
+  }
+
+  if (getQuestionType(question) === QUESTION_TYPES.LIKERT) {
+    return <PollLikertResults question={question} />
   }
 
   const totalVotes = question.totalVoteCount ?? 0

@@ -36,7 +36,7 @@ class ChoiceSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Choice
-        fields = ("id", "label", "count", "is_other_choice")
+        fields = ("id", "label", "count", "is_other_choice", "is_likert_no_answer")
 
     def get_count(self, choice: Choice) -> int:
         if choice.question.is_confidential or choice.question.poll.results_hidden:
@@ -60,6 +60,7 @@ class QuestionSerializer(serializers.ModelSerializer):
 
     isReadOnly = serializers.SerializerMethodField(method_name="get_is_read_only")
     authenticated = serializers.SerializerMethodField()
+    questionType = serializers.SerializerMethodField(method_name="get_question_type")
     choices = ChoiceSerializer(many=True)
     userChoices = serializers.SerializerMethodField(method_name="get_user_choices")
     answers = serializers.SerializerMethodField(method_name="get_answers")
@@ -97,8 +98,10 @@ class QuestionSerializer(serializers.ModelSerializer):
             "image_help_text",
             "multiple_choice",
             "is_open",
+            "is_likert",
             "is_confidential",
             "is_mandatory",
+            "questionType",
             "isReadOnly",
             "authenticated",
             "choices",
@@ -117,6 +120,9 @@ class QuestionSerializer(serializers.ModelSerializer):
 
     def get_image_help_text(self, question):
         return str(question._meta.get_field("image").help_text)
+
+    def get_question_type(self, question):
+        return question.question_type
 
     def _base64_to_image(self, base64_str):
         if "base64," in base64_str:
@@ -320,8 +326,7 @@ class PollSerializer(serializers.ModelSerializer):
         if not questions_data:
             return instance
 
-        if getattr(settings, "A4_POLL_QUESTION_IMAGES", True):
-            service.validate_question_images(questions_data)
+        service.validate_questions(questions_data)
 
         service.delete_removed_questions(questions_data)
         service.save_questions(questions_data)

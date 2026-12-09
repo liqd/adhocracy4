@@ -105,4 +105,38 @@ describe('PollLongform', () => {
     expect(screen.getByLabelText('Red')).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Submitting...' })).toBeDisabled()
   })
+
+  it('renders a Likert scale and forwards the selected point', () => {
+    const onAnswerChange = jest.fn()
+    const likertQuestion = {
+      id: 3,
+      label: 'I like this poll',
+      is_open: false,
+      is_likert: true,
+      questionType: 'likert',
+      multiple_choice: false,
+      is_confidential: false,
+      authenticated: true,
+      userChoices: [],
+      choices: [
+        { id: 30, label: 'Strongly disagree', is_likert_no_answer: false },
+        { id: 31, label: 'Disagree', is_likert_no_answer: false },
+        { id: 32, label: 'Neither agree nor disagree', is_likert_no_answer: false },
+        { id: 33, label: 'Agree', is_likert_no_answer: false },
+        { id: 34, label: 'Strongly agree', is_likert_no_answer: false }
+      ]
+    }
+
+    render(
+      <PollLongform
+        {...baseProps}
+        questions={[likertQuestion]}
+        onAnswerChange={onAnswerChange}
+      />
+    )
+
+    expect(screen.getByText('I like this poll')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Agree'))
+    expect(onAnswerChange).toHaveBeenCalledWith(3, { choices: [33] })
+  })
 })

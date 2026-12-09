@@ -412,9 +412,7 @@ class PollViewSet(
             return isinstance(open_answer, str) and bool(open_answer.strip())
 
         other_choice_answer = vote_data.get("other_choice_answer")
-        if other_choice_answer is not None and not isinstance(
-            other_choice_answer, str
-        ):
+        if other_choice_answer is not None and not isinstance(other_choice_answer, str):
             return False
 
         choices = vote_data.get("choices")
@@ -439,7 +437,7 @@ class PollViewSet(
         if len(choices) > len(set(choices)):
             raise ValidationError(detail=_("Duplicate choices detected."))
 
-        elif len(choices) > 1 and not question.multiple_choice:
+        elif len(choices) > 1 and (question.is_likert or not question.multiple_choice):
             raise ValidationError(detail=_("Multiple choice disabled for " "question."))
 
         for choice in choices:

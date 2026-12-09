@@ -2,8 +2,10 @@ import React, { useState } from 'react'
 import django from 'django'
 
 import Alert from '../../../static/Alert'
+import { getQuestionType, QUESTION_TYPES } from '../PollDashboard/utils'
 import { ChoiceRow } from './ChoiceRow'
 import { ConfidentialNotice } from './ConfidentialNotice'
+import { LikertScale } from './LikertScale'
 import QuestionImage from './QuestionImage'
 
 const PollAnswerReview = ({ questions, canChangeAnswer, onChangeAnswer, hideChangeButton }) => {
@@ -44,7 +46,16 @@ const PollAnswerReview = ({ questions, canChangeAnswer, onChangeAnswer, hideChan
             {question.is_confidential && <ConfidentialNotice />}
 
             <div className="poll__rows">
-              {!question.is_open &&
+              {!question.is_open && getQuestionType(question) === QUESTION_TYPES.LIKERT && (
+                <LikertScale
+                  choices={question.choices}
+                  selectedChoiceId={(question.userChoices || [])[0]}
+                  disabled
+                  name={'review-' + question.id}
+                />
+              )}
+
+              {!question.is_open && getQuestionType(question) !== QUESTION_TYPES.LIKERT &&
                 question.choices.map((choice) => {
                   const isChosen = (question.userChoices || []).includes(choice.id)
                   const ownOtherAnswer = choice.is_other_choice

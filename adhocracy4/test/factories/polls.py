@@ -44,6 +44,10 @@ class AnswerFactory(factory.django.DjangoModelFactory):
     question = factory.SubFactory(OpenQuestionFactory)
 
 
+class LikertQuestionFactory(QuestionFactory):
+    is_likert = True
+
+
 class ChoiceFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = models.Choice
@@ -56,6 +60,15 @@ class ChoiceFactory(factory.django.DjangoModelFactory):
 class OtherChoiceFactory(ChoiceFactory):
 
     is_other_choice = True
+
+
+class LikertChoiceFactory(ChoiceFactory):
+    question = factory.SubFactory(LikertQuestionFactory)
+
+
+class LikertNoAnswerChoiceFactory(LikertChoiceFactory):
+    label = "No answer"
+    is_likert_no_answer = True
 
 
 class VoteFactory(factory.django.DjangoModelFactory):
