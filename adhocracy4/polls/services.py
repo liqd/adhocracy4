@@ -146,6 +146,14 @@ class PollUpdateService:
             existing = existing_choices.get(choice.get("id"))
             return bool(getattr(existing, name)) if existing else False
 
+        choice_ids = [
+            choice.get("id") for choice in choices if choice.get("id") is not None
+        ]
+        if len(choice_ids) != len(set(choice_ids)):
+            q_error.setdefault("is_likert", []).append(
+                _("Duplicate answer options detected.")
+            )
+
         scale_choices = [
             choice
             for choice in choices
@@ -156,19 +164,26 @@ class PollUpdateService:
         ]
 
         if len(scale_choices) != 5:
-            q_error["is_likert"] = [
+            q_error.setdefault("is_likert", []).append(
                 _("A Likert scale needs exactly five scale points.")
-            ]
+            )
         if len(no_answer_choices) > 1:
-            q_error["is_likert"] = [
+            q_error.setdefault("is_likert", []).append(
                 _("A Likert scale can only have one no answer option.")
-            ]
+            )
         if any(choice_flag(choice, "is_other_choice") for choice in choices):
-            q_error["is_likert"] = [_("Likert questions cannot have other choices.")]
+            q_error.setdefault("is_likert", []).append(
+                _("Likert questions cannot have other choices.")
+            )
         if q_data.get("is_open") or q_data.get("multiple_choice"):
-            q_error["is_likert"] = [
+            q_error.setdefault("is_likert", []).append(
                 _("Likert questions cannot be open or multiple choice questions.")
-            ]
+            )
+
+    def _question_has_responses(self, question):
+        if question.is_open:
+            return question.answers.exists()
+        return question.choices.filter(votes__isnull=False).exists()
 
     def validate_questions(self, questions_data):
         question_errors = []
@@ -184,6 +199,23 @@ class PollUpdateService:
             )
             q_type = self._resolve_question_type(q_data, existing_question)
             self._validate_likert_question(q_data, q_type, existing_question, q_error)
+
+            if (
+                existing_question
+                and existing_question.question_type != q_type
+                and (
+                    existing_question.is_likert
+                    or q_type == Question.QuestionType.LIKERT
+                )
+                and self._question_has_responses(existing_question)
+                and not q_data.get("reset_answers")
+            ):
+                q_error.setdefault("is_likert", []).append(
+                    _(
+                        "Changing the question type will delete existing answers. "
+                        "Please confirm the reset."
+                    )
+                )
 
             if question_images_enabled:
                 image_data = q_data.get("image") or q_data.get("image_base64")
@@ -349,6 +381,11 @@ class PollUpdateService:
 
         for weight, choice_data in enumerate(choices_data):
             existing_choice = existing_choices.get(choice_data.get("id"))
+            default_no_answer = (
+                existing_choice.is_likert_no_answer
+                if existing_choice and question_instance.is_likert
+                else False
+            )
             Choice.objects.update_or_create(
                 id=choice_data.get("id"),
                 defaults={
@@ -356,12 +393,7 @@ class PollUpdateService:
                     "label": choice_data.get("label", ""),
                     "is_other_choice": choice_data.get("is_other_choice", False),
                     "is_likert_no_answer": choice_data.get(
-                        "is_likert_no_answer",
-                        (
-                            existing_choice.is_likert_no_answer
-                            if existing_choice
-                            else False
-                        ),
+                        "is_likert_no_answer", default_no_answer
                     ),
                     "weight": weight,
                 },

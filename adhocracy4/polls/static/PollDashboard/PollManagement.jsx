@@ -97,6 +97,10 @@ export const PollManagement = (props) => {
   const focusErrorRef = useRef(false)
   const scrollToEditorRef = useRef(false)
   const touchDragIndexRef = useRef(null)
+  // Removed no-answer choices kept per question so re-enabling the option
+  // restores the saved choice (and therefore its votes) instead of creating
+  // a new one.
+  const removedNoAnswerChoicesRef = useRef({})
   // Bumped on every edit so a late save response cannot overwrite newer edits.
   const editRevisionRef = useRef(0)
 
@@ -108,6 +112,7 @@ export const PollManagement = (props) => {
         ? result.questions.map(normalizeQuestion)
         : [createEmptyQuestion(false)]
       setQuestions(initialQuestions)
+      removedNoAnswerChoicesRef.current = {}
       setAllowUnregisteredUsers(result.allow_unregistered_users)
       setHideResultsUntilFinished(result.hide_results_until_finished)
       setMultistep(result.presentation_mode !== 'longform')
@@ -256,6 +261,7 @@ export const PollManagement = (props) => {
     if (questions[index].key === expandedKey) {
       setExpandedKey(null)
     }
+    delete removedNoAnswerChoicesRef.current[questions[index].key]
     setQuestions((prev) => prev.filter((_, i) => i !== index))
     markDirty()
     setErrors([])
@@ -263,7 +269,11 @@ export const PollManagement = (props) => {
 
   const questionHasAnswers = (question) => Boolean(
     question.id &&
-    ((question.totalVoteCount || 0) > 0 || (question.totalAnswerCount || 0) > 0)
+    (
+      question.hasResponses ||
+      (question.totalVoteCount || 0) > 0 ||
+      (question.totalAnswerCount || 0) > 0
+    )
   )
 
   const choicesForType = (question, type) => {
@@ -282,12 +292,16 @@ export const PollManagement = (props) => {
   const applyTypeChange = (questionIndex, type) => {
     setQuestions((prev) => prev.map((question, i) => {
       if (i !== questionIndex) return question
+      const involvesLikert =
+        getQuestionType(question) === QUESTION_TYPES.LIKERT ||
+        type === QUESTION_TYPES.LIKERT
       return {
         ...question,
         questionType: type,
         is_open: type === QUESTION_TYPES.OPEN,
         multiple_choice: type === QUESTION_TYPES.MULTIPLE,
         is_likert: type === QUESTION_TYPES.LIKERT,
+        reset_answers: involvesLikert && questionHasAnswers(question),
         choices: choicesForType(question, type)
       }
     }))
@@ -331,10 +345,13 @@ export const PollManagement = (props) => {
   const handleNoAnswerToggle = () => {
     setQuestions((prev) => prev.map((question, i) => {
       if (i !== expandedIndex) return question
-      const hasNoAnswer = question.choices.some(
+      const noAnswerChoice = question.choices.find(
         (choice) => choice.is_likert_no_answer
       )
-      if (hasNoAnswer) {
+      if (noAnswerChoice) {
+        if (noAnswerChoice.id) {
+          removedNoAnswerChoicesRef.current[question.key] = noAnswerChoice
+        }
         return {
           ...question,
           choices: question.choices.filter(
@@ -342,11 +359,14 @@ export const PollManagement = (props) => {
           )
         }
       }
+      const savedChoice = removedNoAnswerChoicesRef.current[question.key]
+      delete removedNoAnswerChoicesRef.current[question.key]
       return {
         ...question,
         choices: [
           ...question.choices,
-          createLikertChoice(django.gettext('No answer'), true)
+          savedChoice ||
+            createLikertChoice(django.gettext('No answer'), true)
         ]
       }
     }))
@@ -518,6 +538,7 @@ export const PollManagement = (props) => {
           image_base64: null
         }))
         setQuestions(normalized)
+        removedNoAnswerChoicesRef.current = {}
         setErrors([])
         // Keep the question that was being edited open and bring it back into
         // view instead of collapsing everything and jumping to the top.

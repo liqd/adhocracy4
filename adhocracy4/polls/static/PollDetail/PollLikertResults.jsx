@@ -13,6 +13,7 @@ const translated = {
   count: django.gettext('Count'),
   share: django.gettext('Share'),
   answered: django.gettext('Answered'),
+  selected: django.gettext('Selected'),
   barLabel: django.gettext('Distribution of answers on the Likert scale')
 }
 
@@ -51,10 +52,13 @@ const LikertResultBar = ({ segments, center }) => (
   </div>
 )
 
-export const PollLikertResults = ({ question }) => {
+export const PollLikertResults = ({ question, userChoices = [] }) => {
   const choices = question.choices || []
   const scaleChoices = choices.filter((choice) => !choice.is_likert_no_answer)
   const noAnswerChoice = choices.find((choice) => choice.is_likert_no_answer)
+  const userChoiceId = userChoices.length ? userChoices[0] : null
+
+  const isUserChoice = (id) => userChoiceId != null && id === userChoiceId
 
   const counts = scaleChoices.map((choice) => choice.count ?? 0)
   const scaleTotal = counts.reduce((sum, count) => sum + count, 0)
@@ -155,13 +159,31 @@ export const PollLikertResults = ({ question }) => {
 
       <ul className="poll-likert-result__legend">
         {segments.map((segment) => (
-          <li key={segment.key} className="poll-likert-result__legend-item">
+          <li
+            key={segment.key}
+            className={
+              'poll-likert-result__legend-item' +
+              (isUserChoice(segment.key)
+                ? ' poll-likert-result__legend-item--selected'
+                : '')
+            }
+          >
             <span
               className={'poll-likert-result__legend-swatch ' + segment.className}
               aria-hidden="true"
             />
             <span className="poll-likert-result__legend-label">
               {segment.label}
+              {isUserChoice(segment.key) && (
+                <>
+                  {' '}
+                  <i
+                    className="fas fa-check poll-likert-result__selected-icon"
+                    aria-hidden="true"
+                  />
+                  <span className="visually-hidden">{translated.selected}</span>
+                </>
+              )}
             </span>
             <span className="poll-likert-result__legend-value">
               {formatPercent(segment.share)}
@@ -185,8 +207,27 @@ export const PollLikertResults = ({ question }) => {
           </thead>
           <tbody>
             {scaleChoices.map((choice) => (
-              <tr key={choice.id}>
-                <th scope="row">{choice.label}</th>
+              <tr
+                key={choice.id}
+                className={
+                  isUserChoice(choice.id)
+                    ? 'poll-likert-result__row--selected'
+                    : undefined
+                }
+              >
+                <th scope="row">
+                  {choice.label}
+                  {isUserChoice(choice.id) && (
+                    <>
+                      {' '}
+                      <i
+                        className="fas fa-check poll-likert-result__selected-icon"
+                        aria-hidden="true"
+                      />
+                      <span className="visually-hidden">{translated.selected}</span>
+                    </>
+                  )}
+                </th>
                 <td>{choice.count ?? 0}</td>
                 <td>{formatPercent(percent(choice.count ?? 0, scaleTotal))}</td>
               </tr>
@@ -196,9 +237,26 @@ export const PollLikertResults = ({ question }) => {
       </details>
 
       {noAnswerChoice && (
-        <div className="poll-likert-result__no-answer">
+        <div
+          className={
+            'poll-likert-result__no-answer' +
+            (isUserChoice(noAnswerChoice.id)
+              ? ' poll-likert-result__no-answer--selected'
+              : '')
+          }
+        >
           <span className="poll-likert-result__figure-label">
             {translated.noAnswer}
+            {isUserChoice(noAnswerChoice.id) && (
+              <>
+                {' '}
+                <i
+                  className="fas fa-check poll-likert-result__selected-icon"
+                  aria-hidden="true"
+                />
+                <span className="visually-hidden">{translated.selected}</span>
+              </>
+            )}
           </span>
           <span className="poll-likert-result__figure-value">
             {noAnswerCount}

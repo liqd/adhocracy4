@@ -138,6 +138,8 @@ describe('QuestionEditor', () => {
     )
     expect(screen.getByText('Scale point 1')).toBeInTheDocument()
     expect(screen.getByText('Scale point 5')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /Scale point 1/ })).toBeRequired()
+    expect(screen.getByRole('textbox', { name: /Scale point 5/ })).toBeRequired()
     expect(screen.queryByText('Answer option')).not.toBeInTheDocument()
     expect(screen.getByText('Add "No answer" option')).toBeInTheDocument()
     expect(screen.getByText('Preview')).toBeInTheDocument()

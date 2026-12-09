@@ -112,6 +112,49 @@ describe('<PollResults> Likert', () => {
     expect(noAnswer).toHaveTextContent('5')
     expect(noAnswer).toHaveTextContent('9.1 %')
   })
+
+  test('marks the submitted scale point', () => {
+    const { container } = render(
+      <PollResults question={{ ...question, userChoices: [13] }} />
+    )
+
+    const selectedLegend = container.querySelector(
+      '.poll-likert-result__legend-item--selected'
+    )
+    expect(selectedLegend).toHaveTextContent('Agree')
+    expect(selectedLegend).toHaveTextContent('Selected')
+
+    const selectedRow = container.querySelector(
+      '.poll-likert-result__row--selected'
+    )
+    expect(selectedRow).toHaveTextContent('Agree')
+  })
+
+  test('leaves every option unmarked when there is no user choice', () => {
+    const { container } = render(
+      <PollResults question={{ ...question, userChoices: [] }} />
+    )
+
+    expect(
+      container.querySelector('.poll-likert-result__legend-item--selected')
+    ).not.toBeInTheDocument()
+    expect(
+      container.querySelector('.poll-likert-result__row--selected')
+    ).not.toBeInTheDocument()
+    expect(
+      container.querySelector('.poll-likert-result__no-answer--selected')
+    ).not.toBeInTheDocument()
+  })
+
+  test('marks the no answer option when selected', () => {
+    const { container } = render(
+      <PollResults question={{ ...question, userChoices: [20] }} />
+    )
+
+    const noAnswer = container.querySelector('.poll-likert-result__no-answer')
+    expect(noAnswer).toHaveClass('poll-likert-result__no-answer--selected')
+    expect(noAnswer).toHaveTextContent('Selected')
+  })
 })
 
 describe('<PollLikertResults>', () => {

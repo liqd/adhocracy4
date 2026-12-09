@@ -105,6 +105,7 @@ const READ_ONLY_QUESTION_FIELDS = [
   'totalVoteCount',
   'totalVoteCountMulti',
   'totalAnswerCount',
+  'hasResponses',
   'isReadOnly',
   'authenticated',
   'count'
