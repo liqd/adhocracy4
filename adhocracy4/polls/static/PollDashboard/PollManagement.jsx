@@ -36,7 +36,12 @@ const TRANSLATED = {
   updateFailedStatus: django.gettext('The poll could not be updated (HTTP %(status)s). Please try again.'),
   unsavedChanges: django.gettext('If you leave this page changes you made will not be saved.'),
   loadFailed: django.gettext('The poll could not be loaded. Please try again.'),
-  retry: django.gettext('Retry')
+  retry: django.gettext('Retry'),
+  resetWarning: django.gettext(
+    'This question already has answers. Changing the type will delete them.'
+  ),
+  resetAndSave: django.gettext('Reset answers and save'),
+  cancel: django.gettext('Cancel')
 }
 
 const hasQuestionErrors = (errors) => {
@@ -57,7 +62,8 @@ const collectErrorMessages = (questionErrors) => {
   const messages = []
   questionErrors.forEach((questionError) => {
     if (!questionError) return
-    Object.values(questionError).forEach((value) => {
+    Object.entries(questionError).forEach(([field, value]) => {
+      if (field === 'reset_required') return
       if (!value) return
       if (Array.isArray(value)) {
         value.forEach((entry) => {
@@ -94,6 +100,7 @@ export const PollManagement = (props) => {
   const [loadFailed, setLoadFailed] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [pendingTypeChange, setPendingTypeChange] = useState(null)
+  const [pendingReset, setPendingReset] = useState(null)
   const focusErrorRef = useRef(false)
   const scrollToEditorRef = useRef(false)
   const touchDragIndexRef = useRef(null)
@@ -125,6 +132,9 @@ export const PollManagement = (props) => {
   }, [props.pollId, loadAttempt])
 
   const expandedIndex = questions.findIndex((question) => question.key === expandedKey)
+  const pendingResetQuestion = pendingReset
+    ? questions.find((question) => question.key === pendingReset.questionKey)
+    : null
 
   // Native unsaved-changes warning. The global unload_warning.js only arms on
   // native "change" events, so button-only edits (answer type, add/delete,
@@ -301,7 +311,10 @@ export const PollManagement = (props) => {
         is_open: type === QUESTION_TYPES.OPEN,
         multiple_choice: type === QUESTION_TYPES.MULTIPLE,
         is_likert: type === QUESTION_TYPES.LIKERT,
-        reset_answers: involvesLikert && questionHasAnswers(question),
+        reset_answers: Boolean(
+          question.reset_answers ||
+          (involvesLikert && questionHasAnswers(question))
+        ),
         choices: choicesForType(question, type)
       }
     }))
@@ -514,11 +527,9 @@ export const PollManagement = (props) => {
     updateQuestion(expandedIndex, { image_alt_text: altText })
   }
 
-  const handleSubmit = (e) => {
-    e.preventDefault()
-
+  const submitPoll = (questionsToSubmit) => {
     const payload = {
-      questions: buildQuestionsPayload(questions),
+      questions: buildQuestionsPayload(questionsToSubmit),
       allow_unregistered_users: allowUnregisteredUsers,
       hide_results_until_finished: hideResultsUntilFinished,
       presentation_mode: multistep ? 'multistep' : 'longform'
@@ -529,6 +540,7 @@ export const PollManagement = (props) => {
     api.poll.change(payload, props.pollId)
       .done((response) => {
         setAlert({ type: 'success', message: TRANSLATED.updated })
+        setPendingReset(null)
         if (props.reloadOnSuccess) updateDashboard()
         // Ignore a response that arrives after further edits: the local state
         // is newer than the saved poll, so it must stay untouched and dirty.
@@ -567,11 +579,30 @@ export const PollManagement = (props) => {
           messages = collectErrorMessages([parsed])
         }
         setErrors(questionErrors)
-        const firstErrorIndex = questionErrors.findIndex(hasQuestionErrors)
-        if (firstErrorIndex !== -1 && questions[firstErrorIndex]) {
-          setExpandedKey(questions[firstErrorIndex].key)
-          focusErrorRef.current = true
+
+        const resetIndex = questionErrors.findIndex(
+          (error) => error && error.reset_required
+        )
+        if (resetIndex !== -1 && questionsToSubmit[resetIndex]) {
+          const resetQuestion = questionsToSubmit[resetIndex]
+          // The server is authoritative: refresh the local metadata so later
+          // type changes also ask for confirmation.
+          setQuestions((prev) => prev.map((question) => (
+            question.key === resetQuestion.key
+              ? { ...question, hasResponses: true }
+              : question
+          )))
+          setPendingReset({ questionKey: resetQuestion.key })
+          setExpandedKey(resetQuestion.key)
+          focusErrorRef.current = false
+        } else {
+          const firstErrorIndex = questionErrors.findIndex(hasQuestionErrors)
+          if (firstErrorIndex !== -1 && questionsToSubmit[firstErrorIndex]) {
+            setExpandedKey(questionsToSubmit[firstErrorIndex].key)
+            focusErrorRef.current = true
+          }
         }
+
         const status = xhr && xhr.status
         let message = messages.join(' ')
         if (!message) {
@@ -581,6 +612,28 @@ export const PollManagement = (props) => {
         }
         setAlert({ type: 'danger', message })
       })
+  }
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    setPendingReset(null)
+    submitPoll(questions)
+  }
+
+  const handleConfirmReset = () => {
+    if (!pendingReset) return
+    const nextQuestions = questions.map((question) => (
+      question.key === pendingReset.questionKey
+        ? { ...question, hasResponses: true, reset_answers: true }
+        : question
+    ))
+    setQuestions(nextQuestions)
+    setPendingReset(null)
+    submitPoll(nextQuestions)
+  }
+
+  const handleCancelReset = () => {
+    setPendingReset(null)
   }
 
   if (loadFailed) {
@@ -672,6 +725,31 @@ export const PollManagement = (props) => {
         </ul>
 
         <Alert onClick={clearAlert} {...alert} />
+
+        {pendingResetQuestion && (
+          <div className="poll-management__type-warning" role="alert">
+            <p>
+              <strong>{pendingResetQuestion.label}</strong>
+            </p>
+            <p>{TRANSLATED.resetWarning}</p>
+            <div className="poll-management__buttons">
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={handleConfirmReset}
+              >
+                {TRANSLATED.resetAndSave}
+              </button>
+              <button
+                type="button"
+                className="btn poll-management__btn"
+                onClick={handleCancelReset}
+              >
+                {TRANSLATED.cancel}
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="poll-management__footer">
           <AddQuestionDropdown
