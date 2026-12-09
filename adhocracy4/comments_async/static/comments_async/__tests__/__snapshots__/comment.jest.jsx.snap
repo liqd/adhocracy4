@@ -185,10 +185,10 @@ exports[`Comment Component renders comment with creator and comment text 1`] = `
       </li>
     </div>
     <dialog
-      aria-labelledby="modal-title-:r0:"
+      aria-labelledby="modal-title-test-id-0"
       aria-modal="true"
       class="a4-modal"
-      id=":r0:"
+      id="test-id-0"
     >
       <div
         class="a4-modal__content"
@@ -198,7 +198,7 @@ exports[`Comment Component renders comment with creator and comment text 1`] = `
         >
           <h2
             class="a4-modal__title"
-            id="modal-title-:r0:"
+            id="modal-title-test-id-0"
           >
             Share link
           </h2>
@@ -663,10 +663,10 @@ exports[`Comment Component renders comment with moderator badge 1`] = `
       </li>
     </div>
     <dialog
-      aria-labelledby="modal-title-:r4:"
+      aria-labelledby="modal-title-test-id-0"
       aria-modal="true"
       class="a4-modal"
-      id=":r4:"
+      id="test-id-0"
     >
       <div
         class="a4-modal__content"
@@ -676,7 +676,7 @@ exports[`Comment Component renders comment with moderator badge 1`] = `
         >
           <h2
             class="a4-modal__title"
-            id="modal-title-:r4:"
+            id="modal-title-test-id-0"
           >
             Share link
           </h2>
