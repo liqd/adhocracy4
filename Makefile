@@ -25,6 +25,8 @@ help:
 	@echo   make jstest-nocov    	 	-- run js tests without coverage
 	@echo   make jstest-debug    		-- run changed tests only, no coverage
 	@echo   make jstest-updateSnapshots -- update jest snapshots
+	@echo   make review					-- run CodeRabbit review on branch changes
+	@echo   make review-staged				-- run CodeRabbit review on uncommitted changes
 
 
 .PHONY: install
@@ -105,3 +107,11 @@ jstest-debug:
 .PHONY: jstest-updateSnapshots
 jstest-updateSnapshots:
 	pnpm run updateSnapshots
+
+.PHONY: review
+review:
+	./scripts/coderabbit-review.sh branch
+
+.PHONY: review-staged
+review-staged:
+	./scripts/coderabbit-review.sh staged

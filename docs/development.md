@@ -66,3 +66,22 @@ automatically update if you change somehting on the adhocracy4 code
     vim package.json # remove adhocracy requirement
     pnpm add ../adhocracy4
     pip install ../adhocracy4
+
+CodeRabbit local review
+-----------------------
+
+CodeRabbit CLI can review local changes before they are pushed. Install and
+authenticate it once:
+
+    brew install coderabbit
+    coderabbit auth login
+
+Then run:
+
+    make review-staged    # staged and uncommitted changes
+    make review           # current branch against main
+
+Reviews commonly take 7-30+ minutes. Use `CODERABBIT_BASE` and
+`CODERABBIT_GATE` to override the defaults (`main`, `major`). See `AGENTS.md`
+for the review-handling policy. The `.coderabbit.yaml` file is shared with the
+CodeRabbit GitHub App.
