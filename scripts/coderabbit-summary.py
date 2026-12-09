@@ -15,10 +15,10 @@ def severity_rank(severity):
         return len(SEVERITY_ORDER)
 
 
-def main(path):
+def parse_events(path):
     findings = []
-    complete = None
     errors = []
+    complete = None
 
     with open(path, encoding="utf-8") as log:
         for line in log:
@@ -39,9 +39,19 @@ def main(path):
                 errors.append(event)
 
     findings.sort(key=lambda item: severity_rank(item.get("severity", "")))
-    counts = Counter(item.get("severity", "unknown") for item in findings)
+    return findings, complete, errors
 
-    print("\nCodeRabbit summary")
+
+def format_location(finding):
+    location = finding.get("fileName", "?")
+    if finding.get("startLine"):
+        location += ":{}".format(finding["startLine"])
+        if finding.get("endLine") and finding["endLine"] != finding["startLine"]:
+            location += "-{}".format(finding["endLine"])
+    return location
+
+
+def print_status(complete, findings):
     if complete:
         gate = complete.get("gate") or {}
         print(
@@ -59,37 +69,53 @@ def main(path):
         print("  status=incomplete (no complete event received)")
         print("  findings={}".format(len(findings)))
 
-    if counts:
+
+def print_severities(findings):
+    counts = Counter(item.get("severity", "unknown") for item in findings)
+    if not counts:
+        return
+    print(
+        "  severities="
+        + ", ".join(
+            "{}:{}".format(severity, counts[severity])
+            for severity in SEVERITY_ORDER
+            if counts[severity]
+        )
+    )
+
+
+def print_errors(errors):
+    if not errors:
+        return
+    print("  errors:")
+    for error in errors:
         print(
-            "  severities="
-            + ", ".join(
-                "{}:{}".format(severity, counts[severity])
-                for severity in SEVERITY_ORDER
-                if counts[severity]
+            "    {}: {}".format(
+                error.get("errorType", "error"),
+                error.get("message", "unknown error"),
             )
         )
 
-    if errors:
-        print("  errors:")
-        for error in errors:
-            print(
-                "    {}: {}".format(
-                    error.get("errorType", "error"),
-                    error.get("message", "unknown error"),
-                )
-            )
 
+def print_findings(findings):
     for finding in findings:
-        location = finding.get("fileName", "?")
-        if finding.get("startLine"):
-            location += ":{}".format(finding["startLine"])
-            if finding.get("endLine") and finding["endLine"] != finding["startLine"]:
-                location += "-{}".format(finding["endLine"])
         title = finding.get("title") or finding.get("comment") or "finding"
         print(
-            "  [{}] {} - {}".format(finding.get("severity", "unknown"), location, title)
+            "  [{}] {} - {}".format(
+                finding.get("severity", "unknown"),
+                format_location(finding),
+                title,
+            )
         )
 
+
+def main(path):
+    findings, complete, errors = parse_events(path)
+    print("\nCodeRabbit summary")
+    print_status(complete, findings)
+    print_severities(findings)
+    print_errors(errors)
+    print_findings(findings)
     if not findings and complete:
         print("  No findings.")
 
