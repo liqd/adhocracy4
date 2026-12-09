@@ -11,9 +11,13 @@ export const QUESTION_TYPES = {
   LIKERT: 'likert'
 }
 
+const QUESTION_TYPE_VALUES = Object.values(QUESTION_TYPES)
+
 /** Prefer the canonical API type, fall back to the legacy flags. */
 export const getQuestionType = (question) => {
-  if (question?.questionType) return question.questionType
+  if (QUESTION_TYPE_VALUES.includes(question?.questionType)) {
+    return question.questionType
+  }
   if (question?.is_likert) return QUESTION_TYPES.LIKERT
   if (question?.is_open) return QUESTION_TYPES.OPEN
   if (question?.multiple_choice) return QUESTION_TYPES.MULTIPLE

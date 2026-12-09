@@ -269,3 +269,12 @@ def test_human_readable_poll_export_adds_likert_summary_sheet(
         workbook_xml = archive.read("xl/workbook.xml").decode()
 
     assert "Likert summary" in workbook_xml
+
+
+def test_safe_worksheet_name():
+    from adhocracy4.polls.exports import _safe_worksheet_name
+
+    assert _safe_worksheet_name("a" * 40) == "a" * 31
+    assert _safe_worksheet_name("Likert/Summary:[x]") == "Likert-Summary--x-"
+    assert _safe_worksheet_name("'quoted'") == "quoted"
+    assert _safe_worksheet_name("'''") == "Likert summary"

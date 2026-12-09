@@ -3,6 +3,7 @@ import uuid
 
 from django.conf import settings
 from django.core.files.base import ContentFile
+from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -236,14 +237,21 @@ class QuestionSerializer(serializers.ModelSerializer):
         This lets the dashboard warn before changing the question type even when
         result counts are hidden, without exposing the counts publicly.
         """
+        if not (
+            getattr(question, "vote_count", 0) or getattr(question, "answer_count", 0)
+        ):
+            return False
         request = self.context.get("request")
         if not request:
             return False
-        if not request.user.has_perm("a4polls.change_poll", question.poll.module):
-            return False
-        return bool(
-            getattr(question, "vote_count", 0) or getattr(question, "answer_count", 0)
-        )
+        module = question.poll.module
+        cache = getattr(self, "_change_poll_permission_cache", None)
+        if cache is None:
+            cache = {}
+            self._change_poll_permission_cache = cache
+        if module.pk not in cache:
+            cache[module.pk] = request.user.has_perm("a4polls.change_poll", module)
+        return cache[module.pk]
 
     def validate(self, data):
         image_base64 = data.get("image_base64")
@@ -335,18 +343,32 @@ class PollSerializer(serializers.ModelSerializer):
             return instance
 
         service = PollUpdateService(instance, request)
-        service.update_allow_unregistered(validated_data)
-        service.update_hide_results(validated_data)
-        service.update_presentation_mode(validated_data)
-
         questions_data = service.parse_questions()
-        if not questions_data:
-            return instance
 
-        service.validate_questions(questions_data)
+        with transaction.atomic():
+            if questions_data:
+                question_ids = []
+                for question_data in questions_data:
+                    try:
+                        question_ids.append(int(question_data.get("id")))
+                    except (TypeError, ValueError):
+                        continue
+                if question_ids:
+                    list(
+                        Question.objects.select_for_update()
+                        .filter(id__in=question_ids, poll=instance)
+                        .order_by("id")
+                    )
+                service.validate_questions(questions_data)
 
-        service.delete_removed_questions(questions_data)
-        service.save_questions(questions_data)
-        service.send_component_updated_signal()
+            service.update_allow_unregistered(validated_data)
+            service.update_hide_results(validated_data)
+            service.update_presentation_mode(validated_data)
+            if questions_data:
+                service.delete_removed_questions(questions_data)
+                service.save_questions(questions_data)
+
+        if questions_data:
+            service.send_component_updated_signal()
 
         return instance

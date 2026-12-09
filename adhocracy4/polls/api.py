@@ -228,6 +228,20 @@ class PollViewSet(
             content_id = uuid.uuid4()
         self.validate_answer_lengths(votes_data)
         with transaction.atomic():
+            # Lock all questions in a consistent order. This matches the
+            # editor's ordered locks and avoids vote/update deadlocks.
+            question_ids = []
+            for question_id in votes_data:
+                try:
+                    question_ids.append(int(question_id))
+                except (TypeError, ValueError):
+                    continue
+            if question_ids:
+                list(
+                    Question.objects.select_for_update()
+                    .filter(id__in=question_ids, poll_id=int(pk))
+                    .order_by("id")
+                )
             for question_id in votes_data:
                 question = self.get_question(question_id)
                 validators.question_belongs_to_poll(question, int(pk))
@@ -280,12 +294,14 @@ class PollViewSet(
                 )
 
     def save_vote(self, question, vote_data, creator, content_id):
-        choices, other_choice_answer, open_answer = self.get_data(vote_data)
-
-        if not question.is_open:
-            self.validate_choices(question, choices)
-
         with transaction.atomic():
+            # Lock the question so an editor's reset validation and destructive
+            # cleanup cannot interleave with a vote that is being written.
+            question = Question.objects.select_for_update().get(pk=question.pk)
+            choices, other_choice_answer, open_answer = self.get_data(vote_data)
+
+            if not question.is_open:
+                self.validate_choices(question, choices)
 
             if question.is_open:
                 self.clear_open_answer(question)

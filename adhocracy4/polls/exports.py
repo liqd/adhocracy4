@@ -16,6 +16,15 @@ from adhocracy4.polls import models as poll_models
 User = get_user_model()
 
 
+def _safe_worksheet_name(name):
+    """Return a name that xlsxwriter accepts as an Excel worksheet name."""
+    name = str(name)
+    for char in "[]:*?/\\":
+        name = name.replace(char, "-")
+    name = name.strip("'")[:31]
+    return name or "Likert summary"
+
+
 class PollCommentExportView(
     PermissionRequiredMixin,
     export_mixins.ItemExportWithLinkMixin,
@@ -338,7 +347,7 @@ class HumanReadablePollExportView(PollExportView):
             answered_total = scale_total + no_answer_total
 
             rows.append([question.label, "", "", ""])
-            rows.append([_("Scale point"), _("Count"), _("Share"), ""])
+            rows.append([str(_("Scale point")), str(_("Count")), str(_("Share")), ""])
             for choice in scale_choices:
                 count = self._choice_counts.get(choice.id, 0)
                 share = (count / scale_total * 100) if scale_total else 0
@@ -355,7 +364,7 @@ class HumanReadablePollExportView(PollExportView):
                         "",
                     ]
                 )
-            rows.append([_("Answered"), answered_total, "", ""])
+            rows.append([str(_("Answered")), answered_total, "", ""])
             rows.append(["", "", "", ""])
 
         return rows
@@ -365,7 +374,7 @@ class HumanReadablePollExportView(PollExportView):
         if not rows:
             return
 
-        worksheet = workbook.add_worksheet(_("Likert summary"))
+        worksheet = workbook.add_worksheet(_safe_worksheet_name(_("Likert summary")))
         for row_index, row in enumerate(rows):
             for col_index, value in enumerate(row):
                 worksheet.write(row_index, col_index, self._clean_field(value))

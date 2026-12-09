@@ -153,10 +153,24 @@ def test_likert_rejects_other_choice(apiclient, admin, poll_factory):
 def test_likert_rejects_multiple_choice_flag(apiclient, admin, poll_factory):
     poll = poll_factory()
     payload = likert_payload()
+    payload.pop("questionType")
     payload["multiple_choice"] = True
     response = update_poll(apiclient, admin, poll, payload)
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+
+@pytest.mark.django_db
+def test_likert_accepts_explicit_type_with_stale_flags(apiclient, admin, poll_factory):
+    poll = poll_factory()
+    payload = likert_payload()
+    payload["multiple_choice"] = True
+    response = update_poll(apiclient, admin, poll, payload)
+
+    assert response.status_code == status.HTTP_200_OK
+    question = Question.objects.get(poll=poll)
+    assert question.is_likert is True
+    assert question.multiple_choice is False
 
 
 @pytest.mark.django_db
@@ -382,7 +396,7 @@ def test_legacy_update_preserves_likert_no_answer_flag(
 
     response = update_poll(apiclient, admin, poll, payload)
 
-    assert response.status_code == status.HTTP_200_OK
+    assert response.status_code == status.HTTP_200_OK, response.data
     no_answer.refresh_from_db()
     assert no_answer.is_likert_no_answer is True
     assert question.likert_scale_choices.count() == 5
@@ -410,7 +424,12 @@ def test_type_change_with_responses_requires_reset(
     response = update_poll(apiclient, admin, poll, payload)
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert "is_likert" in response.data["questions"][0]
-    assert response.data["questions"][0]["reset_required"]
+    reset_required = response.data["questions"][0]["reset_required"]
+    assert isinstance(reset_required, list) and reset_required
+
+    payload["reset_answers"] = "false"
+    response = update_poll(apiclient, admin, poll, payload)
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
 
     payload["reset_answers"] = True
     response = update_poll(apiclient, admin, poll, payload)
@@ -502,3 +521,381 @@ def test_has_responses_for_editors_when_results_hidden(
     response = apiclient.get(url, format="json")
     assert response.status_code == status.HTTP_200_OK
     assert response.data["questions"][0]["hasResponses"] is False
+
+
+@pytest.mark.django_db
+def test_question_update_rejects_question_from_another_poll(
+    apiclient,
+    admin,
+    user,
+    poll_factory,
+    likert_question_factory,
+    likert_choice_factory,
+    vote_factory,
+):
+    poll = poll_factory()
+    other_poll = poll_factory()
+    other_question = likert_question_factory(poll=other_poll)
+    other_choice = likert_choice_factory(question=other_question)
+    vote = vote_factory(choice=other_choice, creator=user)
+
+    response = update_poll(apiclient, admin, poll, likert_payload(other_question))
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "does not belong" in str(response.data)
+    other_question.refresh_from_db()
+    assert other_question.poll_id == other_poll.pk
+    assert Vote.objects.filter(pk=vote.pk).exists()
+
+
+@pytest.mark.django_db
+def test_reset_answers_deletes_votes_when_converting_choice_to_likert(
+    apiclient,
+    admin,
+    user,
+    poll_factory,
+    question_factory,
+    choice_factory,
+    vote_factory,
+):
+    poll = poll_factory()
+    question = question_factory(poll=poll, multiple_choice=True)
+    choices = [choice_factory(question=question) for _ in range(2)]
+    vote_factory(choice=choices[0], creator=user)
+
+    payload = likert_payload(question)
+    payload["reset_answers"] = True
+    response = update_poll(apiclient, admin, poll, payload)
+
+    assert response.status_code == status.HTTP_200_OK
+    assert Vote.objects.filter(choice__question=question).count() == 0
+
+
+@pytest.mark.django_db
+def test_reset_answers_deletes_votes_when_converting_likert_to_single(
+    apiclient,
+    admin,
+    user,
+    poll_factory,
+    likert_question_factory,
+    likert_choice_factory,
+    vote_factory,
+):
+    poll = poll_factory()
+    question = likert_question_factory(poll=poll)
+    choices = [likert_choice_factory(question=question) for _ in range(5)]
+    vote_factory(choice=choices[0], creator=user)
+
+    data = {
+        "id": question.pk,
+        "label": question.label,
+        "help_text": "",
+        "questionType": "single",
+        "is_open": False,
+        "multiple_choice": False,
+        "reset_answers": True,
+        "choices": [
+            {"id": choice.pk, "label": choice.label, "is_other_choice": False}
+            for choice in question.choices.order_by("weight", "id")
+        ],
+    }
+    response = update_poll(apiclient, admin, poll, data)
+
+    assert response.status_code == status.HTTP_200_OK
+    assert Vote.objects.filter(choice__question=question).count() == 0
+
+
+@pytest.mark.django_db
+def test_question_update_rolls_back_cleanup_on_later_save_error(
+    apiclient,
+    admin,
+    user,
+    poll_factory,
+    likert_question_factory,
+    likert_choice_factory,
+    question_factory,
+    choice_factory,
+    vote_factory,
+):
+    import base64
+    from io import BytesIO
+    from unittest.mock import patch
+
+    from PIL import Image
+    from rest_framework import serializers
+
+    from adhocracy4.polls.services import PollUpdateService
+
+    poll = poll_factory()
+    likert_question = likert_question_factory(poll=poll)
+    likert_choices = [likert_choice_factory(question=likert_question) for _ in range(5)]
+    vote = vote_factory(choice=likert_choices[0], creator=user)
+
+    other_question = question_factory(poll=poll)
+    other_choice = choice_factory(question=other_question)
+
+    image = Image.new("RGB", (1500, 600), color="red")
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    image_base64 = (
+        "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
+    )
+
+    likert_data = {
+        "id": likert_question.pk,
+        "label": likert_question.label,
+        "help_text": "",
+        "questionType": "open",
+        "is_open": True,
+        "multiple_choice": False,
+        "reset_answers": True,
+        "choices": [],
+    }
+    other_data = {
+        "id": other_question.pk,
+        "label": other_question.label,
+        "help_text": "",
+        "questionType": "single",
+        "is_open": False,
+        "multiple_choice": False,
+        "choices": [
+            {
+                "id": other_choice.pk,
+                "label": other_choice.label,
+                "is_other_choice": False,
+            }
+        ],
+        "image_base64": image_base64,
+        "image_alt_text": "Alt text",
+    }
+    original_handle_image = PollUpdateService._handle_question_image
+
+    def failing_handle_image(self, question_instance, image_data):
+        if image_data:
+            raise serializers.ValidationError({"image_base64": ["boom"]})
+        return original_handle_image(self, question_instance, image_data)
+
+    with patch.object(
+        PollUpdateService, "_handle_question_image", failing_handle_image
+    ):
+        apiclient.force_authenticate(user=admin)
+        response = apiclient.put(
+            reverse("polls-detail", kwargs={"pk": poll.pk}),
+            {"questions": [likert_data, other_data]},
+            format="json",
+        )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    likert_question.refresh_from_db()
+    assert likert_question.is_likert is True
+    assert likert_question.choices.count() == 5
+    assert Vote.objects.filter(pk=vote.pk).exists()
+
+
+@pytest.mark.django_db
+def test_non_likert_rejects_no_answer_flag(
+    apiclient, admin, poll_factory, question_factory, choice_factory
+):
+    poll = poll_factory()
+    question = question_factory(poll=poll)
+    choice = choice_factory(question=question)
+
+    payload = {
+        "id": question.pk,
+        "label": question.label,
+        "help_text": "",
+        "questionType": "single",
+        "is_open": False,
+        "multiple_choice": False,
+        "choices": [
+            {
+                "id": choice.pk,
+                "label": choice.label,
+                "is_other_choice": False,
+                "is_likert_no_answer": True,
+            }
+        ],
+    }
+    response = update_poll(apiclient, admin, poll, payload)
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "choices" in response.data["questions"][0]
+
+
+@pytest.mark.django_db
+def test_likert_to_single_without_choices_clears_no_answer_flag(
+    admin,
+    poll_factory,
+    likert_question_factory,
+    likert_no_answer_choice_factory,
+):
+    from unittest.mock import Mock
+
+    from adhocracy4.polls.services import PollUpdateService
+
+    poll = poll_factory()
+    question = likert_question_factory(poll=poll)
+    no_answer = likert_no_answer_choice_factory(question=question)
+
+    service = PollUpdateService(poll, Mock(user=admin))
+    service.save_questions(
+        [
+            {
+                "id": question.pk,
+                "label": question.label,
+                "help_text": "",
+                "questionType": "single",
+                "is_open": False,
+                "multiple_choice": False,
+            }
+        ]
+    )
+
+    no_answer.refresh_from_db()
+    assert no_answer.is_likert_no_answer is False
+
+
+@pytest.mark.django_db
+def test_rejects_choice_from_another_question(
+    apiclient, admin, poll_factory, question_factory, choice_factory
+):
+    poll = poll_factory()
+    question = question_factory(poll=poll)
+    other_question = question_factory(poll=poll)
+    other_choice = choice_factory(question=other_question)
+
+    payload = {
+        "id": question.pk,
+        "label": question.label,
+        "help_text": "",
+        "questionType": "single",
+        "is_open": False,
+        "multiple_choice": False,
+        "choices": [
+            {
+                "id": other_choice.pk,
+                "label": "stolen",
+                "is_other_choice": False,
+            }
+        ],
+    }
+    response = update_poll(apiclient, admin, poll, payload)
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "choices" in response.data["questions"][0]
+    other_choice.refresh_from_db()
+    assert other_choice.question_id == other_question.pk
+
+
+@pytest.mark.django_db
+def test_invalid_question_does_not_persist_poll_settings(
+    apiclient, admin, poll_factory
+):
+    poll = poll_factory()
+    payload = likert_payload(labels=LIKERT_LABELS[:4])
+
+    apiclient.force_authenticate(user=admin)
+    response = apiclient.put(
+        reverse("polls-detail", kwargs={"pk": poll.pk}),
+        {
+            "hide_results_until_finished": True,
+            "questions": [payload],
+        },
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    poll.refresh_from_db()
+    assert poll.hide_results_until_finished is False
+
+
+def test_as_bool_normalizes_legacy_strings():
+    from adhocracy4.polls.services import _as_bool
+
+    assert _as_bool("False") is False
+    assert _as_bool("true") is True
+    assert _as_bool(False) is False
+    assert _as_bool(True) is True
+
+
+@pytest.mark.django_db
+def test_settings_patch_preserves_allow_unregistered(apiclient, admin, poll_factory):
+    poll = poll_factory()
+    poll.allow_unregistered_users = True
+    poll.save()
+
+    apiclient.force_authenticate(user=admin)
+    response = apiclient.patch(
+        reverse("polls-detail", kwargs={"pk": poll.pk}),
+        {"hide_results_until_finished": True},
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    poll.refresh_from_db()
+    assert poll.allow_unregistered_users is True
+    assert poll.hide_results_until_finished is True
+
+
+@pytest.mark.django_db
+def test_likert_legacy_string_choice_ids_preserve_no_answer_flag(
+    apiclient,
+    admin,
+    poll_factory,
+    likert_question_factory,
+    likert_choice_factory,
+    likert_no_answer_choice_factory,
+):
+    poll = poll_factory()
+    question = likert_question_factory(poll=poll)
+    for index, label in enumerate(LIKERT_LABELS):
+        likert_choice_factory(question=question, label=label, weight=index)
+    no_answer = likert_no_answer_choice_factory(question=question, weight=5)
+
+    payload = likert_payload(question, no_answer=True)
+    for choice in payload["choices"]:
+        choice["id"] = str(choice["id"])
+        choice.pop("is_likert_no_answer", None)
+
+    response = update_poll(apiclient, admin, poll, payload)
+
+    assert response.status_code == status.HTTP_200_OK, response.data
+    no_answer.refresh_from_db()
+    assert no_answer.is_likert_no_answer is True
+    assert question.likert_scale_choices.count() == 5
+
+
+@pytest.mark.django_db
+def test_same_type_reset_retry_does_not_delete_new_answers(
+    apiclient,
+    admin,
+    user,
+    poll_factory,
+    likert_question_factory,
+    likert_choice_factory,
+    vote_factory,
+):
+    poll = poll_factory()
+    question = likert_question_factory(poll=poll)
+    choices = [likert_choice_factory(question=question) for _ in range(5)]
+    vote_factory(choice=choices[0], creator=user)
+
+    data = {
+        "id": question.pk,
+        "label": question.label,
+        "help_text": "",
+        "questionType": "open",
+        "is_open": True,
+        "multiple_choice": False,
+        "reset_answers": True,
+        "choices": [],
+    }
+    response = update_poll(apiclient, admin, poll, data)
+    assert response.status_code == status.HTTP_200_OK
+    question.refresh_from_db()
+    assert question.is_open is True
+
+    answer = Answer.objects.create(question=question, answer="New answer", creator=user)
+    response = update_poll(apiclient, admin, poll, data)
+    assert response.status_code == status.HTTP_200_OK
+    assert Answer.objects.filter(pk=answer.pk).exists()
