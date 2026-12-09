@@ -48,6 +48,7 @@ def react_poll_form(poll, reload_on_success=False):
             settings, "A4_POLL_ENABLE_UNREGISTERED_USERS", False
         ),
         "questionImagesEnabled": getattr(settings, "A4_POLL_QUESTION_IMAGES", True),
+        "likertEnabled": getattr(settings, "A4_POLL_ENABLE_LIKERT", False),
     }
     reload_on_success = json.dumps(reload_on_success)
 

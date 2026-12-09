@@ -37,8 +37,12 @@ const defaults = {
   onLabelChange: jest.fn(),
   onHelpTextChange: jest.fn(),
   onConfidentialChange: jest.fn(),
-  onMultipleChoiceChange: jest.fn(),
-  onOpenChange: jest.fn(),
+  onTypeChange: jest.fn(),
+  onNoAnswerToggle: jest.fn(),
+  onConfirmTypeChange: jest.fn(),
+  onCancelTypeChange: jest.fn(),
+  likertEnabled: true,
+  pendingTypeChange: null,
   onImageChange: jest.fn(),
   onAltTextChange: jest.fn(),
   onChoiceLabelChange: jest.fn(),
@@ -81,25 +85,87 @@ describe('QuestionEditor', () => {
   })
 
   it('changes the answer type via the segmented control', () => {
-    const onMultipleChoiceChange = jest.fn()
-    const onOpenChange = jest.fn()
+    const onTypeChange = jest.fn()
     render(
       <QuestionEditor
         question={question}
         {...defaults}
-        onMultipleChoiceChange={onMultipleChoiceChange}
-        onOpenChange={onOpenChange}
+        onTypeChange={onTypeChange}
       />
     )
     fireEvent.click(screen.getByRole('button', { name: 'Multiple choice' }))
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-    expect(onMultipleChoiceChange).toHaveBeenCalledWith(true)
+    expect(onTypeChange).toHaveBeenLastCalledWith('multiple')
 
     fireEvent.click(screen.getByRole('button', { name: 'Single choice' }))
-    expect(onMultipleChoiceChange).toHaveBeenCalledWith(false)
+    expect(onTypeChange).toHaveBeenLastCalledWith('single')
 
     fireEvent.click(screen.getByRole('button', { name: 'Open Text' }))
-    expect(onOpenChange).toHaveBeenCalledWith(true)
+    expect(onTypeChange).toHaveBeenLastCalledWith('open')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Likert scale' }))
+    expect(onTypeChange).toHaveBeenLastCalledWith('likert')
+  })
+
+  it('hides the Likert option when the feature is disabled', () => {
+    render(
+      <QuestionEditor question={question} {...defaults} likertEnabled={false} />
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Likert scale' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('renders the Likert editor with five labels, no-answer toggle and preview', () => {
+    const likertQuestion = {
+      ...question,
+      questionType: 'likert',
+      is_likert: true,
+      choices: [
+        { id: 10, key: 'c_10', label: 'Strongly disagree', is_likert_no_answer: false },
+        { id: 11, key: 'c_11', label: 'Disagree', is_likert_no_answer: false },
+        { id: 12, key: 'c_12', label: 'Neither agree nor disagree', is_likert_no_answer: false },
+        { id: 13, key: 'c_13', label: 'Agree', is_likert_no_answer: false },
+        { id: 14, key: 'c_14', label: 'Strongly agree', is_likert_no_answer: false }
+      ]
+    }
+    const { container } = render(
+      <QuestionEditor question={likertQuestion} {...defaults} />
+    )
+
+    expect(screen.getByRole('button', { name: 'Likert scale' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    expect(screen.getByText('Scale point 1')).toBeInTheDocument()
+    expect(screen.getByText('Scale point 5')).toBeInTheDocument()
+    expect(screen.queryByText('Answer option')).not.toBeInTheDocument()
+    expect(screen.getByText('Add "No answer" option')).toBeInTheDocument()
+    expect(screen.getByText('Preview')).toBeInTheDocument()
+    expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(5)
+  })
+
+  it('asks for confirmation before a type change that may delete answers', () => {
+    const onConfirmTypeChange = jest.fn()
+    const onCancelTypeChange = jest.fn()
+    render(
+      <QuestionEditor
+        question={question}
+        {...defaults}
+        pendingTypeChange={{ questionKey: question.key, type: 'likert' }}
+        onConfirmTypeChange={onConfirmTypeChange}
+        onCancelTypeChange={onCancelTypeChange}
+      />
+    )
+
+    expect(
+      screen.getByText(
+        'Changing the answer type may delete existing answers to this question.'
+      )
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Change answer type' }))
+    expect(onConfirmTypeChange).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onCancelTypeChange).toHaveBeenCalledTimes(1)
   })
 
   it('adds and toggles answer options for multiple choice', () => {

@@ -4,10 +4,11 @@ import django from 'django'
 const TRANSLATED = {
   newQuestion: django.gettext('New question'),
   multipleChoice: django.gettext('Multiple choice'),
-  open: django.gettext('Open question')
+  open: django.gettext('Open question'),
+  likert: django.gettext('Likert scale')
 }
 
-export const AddQuestionDropdown = ({ onAddMultipleChoice, onAddOpen }) => (
+export const AddQuestionDropdown = ({ onAddMultipleChoice, onAddOpen, onAddLikert, likertEnabled }) => (
   <div className="dropdown poll-management__add-dropdown">
     <button
       type="button"
@@ -27,6 +28,11 @@ export const AddQuestionDropdown = ({ onAddMultipleChoice, onAddOpen }) => (
       <button type="button" className="dropdown-item" onClick={onAddOpen}>
         {TRANSLATED.open}
       </button>
+      {likertEnabled && (
+        <button type="button" className="dropdown-item" onClick={onAddLikert}>
+          {TRANSLATED.likert}
+        </button>
+      )}
     </div>
   </div>
 )

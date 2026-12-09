@@ -11,9 +11,13 @@ import { QuestionListItem } from './QuestionListItem'
 import {
   buildQuestionsPayload,
   createEmptyChoice,
+  createEmptyLikertQuestion,
   createEmptyQuestion,
+  createLikertChoice,
+  getQuestionType,
   moveItem,
-  normalizeQuestion
+  normalizeQuestion,
+  QUESTION_TYPES
 } from './utils'
 
 const TRANSLATED = {
@@ -89,6 +93,7 @@ export const PollManagement = (props) => {
   const [loaded, setLoaded] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
+  const [pendingTypeChange, setPendingTypeChange] = useState(null)
   const focusErrorRef = useRef(false)
   const scrollToEditorRef = useRef(false)
   const touchDragIndexRef = useRef(null)
@@ -236,6 +241,14 @@ export const PollManagement = (props) => {
     setErrors([])
   }
 
+  const handleLikertAppend = () => {
+    const question = createEmptyLikertQuestion()
+    setQuestions((prev) => [...prev, question])
+    setExpandedKey(question.key)
+    markDirty()
+    setErrors([])
+  }
+
   const handleQuestionDelete = (index) => {
     // The update endpoint ignores an empty question list, so the editor always
     // keeps at least one question to avoid a save that silently does nothing.
@@ -248,27 +261,96 @@ export const PollManagement = (props) => {
     setErrors([])
   }
 
-  // Switching a question to/from the open (free text) type also adjusts the
-  // choices: open questions have none, choice questions need at least two.
-  const handleOpenChange = (isOpen) => {
+  const questionHasAnswers = (question) => Boolean(
+    question.id &&
+    ((question.totalVoteCount || 0) > 0 || (question.totalAnswerCount || 0) > 0)
+  )
+
+  const choicesForType = (question, type) => {
+    if (type === QUESTION_TYPES.OPEN) return []
+    if (type === QUESTION_TYPES.LIKERT) {
+      return createEmptyLikertQuestion().choices
+    }
+    if (getQuestionType(question) === QUESTION_TYPES.LIKERT) {
+      return [createEmptyChoice(), createEmptyChoice()]
+    }
+    return question.choices.length
+      ? question.choices
+      : [createEmptyChoice(), createEmptyChoice()]
+  }
+
+  const applyTypeChange = (questionIndex, type) => {
     setQuestions((prev) => prev.map((question, i) => {
-      if (i !== expandedIndex || question.is_open === isOpen) return question
-      if (isOpen) {
-        return { ...question, is_open: true, choices: [] }
+      if (i !== questionIndex) return question
+      return {
+        ...question,
+        questionType: type,
+        is_open: type === QUESTION_TYPES.OPEN,
+        multiple_choice: type === QUESTION_TYPES.MULTIPLE,
+        is_likert: type === QUESTION_TYPES.LIKERT,
+        choices: choicesForType(question, type)
+      }
+    }))
+    setPendingTypeChange(null)
+    markDirty()
+    setErrors([])
+  }
+
+  const handleTypeChange = (type) => {
+    const question = questions[expandedIndex]
+    if (!question || getQuestionType(question) === type) return
+
+    const involvesLikert =
+      getQuestionType(question) === QUESTION_TYPES.LIKERT ||
+      type === QUESTION_TYPES.LIKERT
+
+    if (involvesLikert && questionHasAnswers(question)) {
+      setPendingTypeChange({ questionKey: question.key, type })
+      return
+    }
+
+    applyTypeChange(expandedIndex, type)
+  }
+
+  const handleConfirmTypeChange = () => {
+    if (!pendingTypeChange) return
+    const index = questions.findIndex(
+      (question) => question.key === pendingTypeChange.questionKey
+    )
+    if (index !== -1) {
+      applyTypeChange(index, pendingTypeChange.type)
+    } else {
+      setPendingTypeChange(null)
+    }
+  }
+
+  const handleCancelTypeChange = () => {
+    setPendingTypeChange(null)
+  }
+
+  const handleNoAnswerToggle = () => {
+    setQuestions((prev) => prev.map((question, i) => {
+      if (i !== expandedIndex) return question
+      const hasNoAnswer = question.choices.some(
+        (choice) => choice.is_likert_no_answer
+      )
+      if (hasNoAnswer) {
+        return {
+          ...question,
+          choices: question.choices.filter(
+            (choice) => !choice.is_likert_no_answer
+          )
+        }
       }
       return {
         ...question,
-        is_open: false,
-        choices: question.choices.length
-          ? question.choices
-          : [createEmptyChoice(), createEmptyChoice()]
+        choices: [
+          ...question.choices,
+          createLikertChoice(django.gettext('No answer'), true)
+        ]
       }
     }))
     markDirty()
-  }
-
-  const handleAnswerTypeChange = (multipleChoice) => {
-    updateQuestion(expandedIndex, { multiple_choice: multipleChoice })
   }
 
   const handleDragStart = (index) => setDragIndex(index)
@@ -507,6 +589,8 @@ export const PollManagement = (props) => {
           <AddQuestionDropdown
             onAddMultipleChoice={() => handleQuestionAppend(false, true)}
             onAddOpen={() => handleQuestionAppend(true)}
+            onAddLikert={handleLikertAppend}
+            likertEnabled={props.likertEnabled}
           />
         </div>
 
@@ -540,11 +624,19 @@ export const PollManagement = (props) => {
                   total={questions.length}
                   errors={errors[index] || {}}
                   questionImagesEnabled={Boolean(props.questionImagesEnabled)}
+                  likertEnabled={Boolean(props.likertEnabled)}
+                  pendingTypeChange={
+                    pendingTypeChange?.questionKey === question.key
+                      ? pendingTypeChange
+                      : null
+                  }
+                  onTypeChange={handleTypeChange}
+                  onConfirmTypeChange={handleConfirmTypeChange}
+                  onCancelTypeChange={handleCancelTypeChange}
+                  onNoAnswerToggle={handleNoAnswerToggle}
                   onLabelChange={(label) => updateQuestion(index, { label })}
                   onHelpTextChange={(helpText) => updateQuestion(index, { help_text: helpText })}
                   onConfidentialChange={(value) => updateQuestion(index, { is_confidential: value })}
-                  onMultipleChoiceChange={handleAnswerTypeChange}
-                  onOpenChange={handleOpenChange}
                   onImageChange={handleImageChange}
                   onAltTextChange={handleAltTextChange}
                   onChoiceLabelChange={handleChoiceLabelChange}
@@ -564,6 +656,8 @@ export const PollManagement = (props) => {
           <AddQuestionDropdown
             onAddMultipleChoice={() => handleQuestionAppend(false, true)}
             onAddOpen={() => handleQuestionAppend(true)}
+            onAddLikert={handleLikertAppend}
+            likertEnabled={props.likertEnabled}
           />
           <button type="submit" className="btn btn--primary">
             {TRANSLATED.save}

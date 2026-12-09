@@ -465,4 +465,90 @@ describe('PollManagement', () => {
     window.dispatchEvent(unload)
     expect(unload.defaultPrevented).toBe(true)
   })
+
+  it('adds a Likert question with five default labels', async () => {
+    const { container } = renderManagement({ likertEnabled: true })
+    await screen.findByText('First question')
+    fireEvent.click(screen.getAllByText('New question')[0])
+    fireEvent.click(screen.getAllByText('Likert scale')[0])
+
+    expect(container.querySelectorAll('.poll-management__list-item')).toHaveLength(3)
+    expect(
+      screen
+        .getAllByRole('button', { name: 'Likert scale' })
+        .find((button) => button.classList.contains('poll-management__answer-type-btn'))
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByText('Scale point %(number)s')).toHaveLength(5)
+
+    fireEvent.change(screen.getByRole('textbox', { name: /Question/ }), {
+      target: { value: 'Likert question' }
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const [payload] = api.poll.change.mock.calls[0]
+    const likert = payload.questions[2]
+    expect(likert.questionType).toBe('likert')
+    expect(likert.is_likert).toBe(true)
+    expect(likert.choices).toHaveLength(5)
+    expect(likert.choices.map((choice) => choice.label)).toEqual([
+      'Strongly disagree',
+      'Disagree',
+      'Neither agree nor disagree',
+      'Agree',
+      'Strongly agree'
+    ])
+    expect(likert.choices.every((choice) => choice.is_likert_no_answer === false)).toBe(true)
+  })
+
+  it('adds and removes the no answer option for Likert questions', async () => {
+    renderManagement({ likertEnabled: true })
+    await screen.findByText('First question')
+    fireEvent.click(screen.getAllByText('New question')[0])
+    fireEvent.click(screen.getAllByText('Likert scale')[0])
+
+    fireEvent.click(screen.getByText('Add "No answer" option'))
+    expect(screen.getByText('No answer')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByRole('textbox', { name: /Question/ }), {
+      target: { value: 'Likert question' }
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const [payload] = api.poll.change.mock.calls[0]
+    const likert = payload.questions[2]
+    expect(likert.choices).toHaveLength(6)
+    expect(likert.choices[5].is_likert_no_answer).toBe(true)
+  })
+
+  it('warns before switching a question with answers to Likert', async () => {
+    mockPollData = {
+      ...mockPollData,
+      questions: [{ ...choiceQuestion, totalVoteCount: 2 }, openQuestion]
+    }
+    renderManagement({ likertEnabled: true })
+    fireEvent.click(await screen.findByText('First question'))
+    const likertTypeButton = screen
+      .getAllByRole('button', { name: 'Likert scale' })
+      .find((button) => button.classList.contains('poll-management__answer-type-btn'))
+    fireEvent.click(likertTypeButton)
+
+    expect(
+      screen.getByText(
+        'Changing the answer type may delete existing answers to this question.'
+      )
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change answer type' }))
+    expect(screen.getAllByText('Scale point %(number)s')).toHaveLength(5)
+  })
+
+  it('does not offer the Likert option when the feature is disabled', async () => {
+    renderManagement()
+    await screen.findByText('First question')
+    fireEvent.click(screen.getAllByText('New question')[0])
+    expect(screen.queryByText('Likert scale')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('First question'))
+    expect(
+      screen.queryByRole('button', { name: 'Likert scale' })
+    ).not.toBeInTheDocument()
+  })
 })
