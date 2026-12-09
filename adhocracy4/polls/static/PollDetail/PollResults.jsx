@@ -159,7 +159,12 @@ const PollResult = ({ question }) => {
   }
 
   if (getQuestionType(question) === QUESTION_TYPES.LIKERT) {
-    return <PollLikertResults question={question} />
+    return (
+      <PollLikertResults
+        question={question}
+        userChoices={question.userChoices}
+      />
+    )
   }
 
   const totalVotes = question.totalVoteCount ?? 0
