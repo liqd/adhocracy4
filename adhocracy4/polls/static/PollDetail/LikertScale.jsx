@@ -26,7 +26,7 @@ export const LikertScale = ({
       <label
         className={'poll-likert__option ' + extraClass}
         htmlFor={id}
-        key={choice.id}
+        key={choiceKey}
       >
         <input
           className="poll-likert__input"

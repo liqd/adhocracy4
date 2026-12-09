@@ -612,6 +612,8 @@ describe('PollManagement', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     const [payload] = api.poll.change.mock.calls[0]
     expect(payload.questions[0].questionType).toBe('likert')
+    expect(payload.questions[0].is_open).toBe(false)
+    expect(payload.questions[0].multiple_choice).toBe(false)
     expect(payload.questions[0].reset_answers).toBe(true)
   })
 
@@ -708,12 +710,15 @@ describe('PollManagement', () => {
       )
     ).toBeInTheDocument()
     expect(screen.getAllByText('First question').length).toBeGreaterThan(0)
+    expect(document.querySelector('#alert')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset answers and save' }))
 
     expect(api.poll.change).toHaveBeenCalledTimes(2)
     const [payload] = api.poll.change.mock.calls[1]
     expect(payload.questions[0].questionType).toBe('likert')
+    expect(payload.questions[0].is_open).toBe(false)
+    expect(payload.questions[0].multiple_choice).toBe(false)
     expect(payload.questions[0].reset_answers).toBe(true)
     expect(payload.questions[0].label).toBe('First question')
   })
@@ -754,6 +759,14 @@ describe('PollManagement', () => {
       )
     ).not.toBeInTheDocument()
     expect(screen.getAllByText('Scale point %(number)s')).toHaveLength(5)
+    expect(
+      document.querySelector('.poll-management__list-item .poll-management__item')
+    ).not.toHaveClass('poll-management__item--error')
+    expect(
+      screen.queryByText(
+        'Changing the question type will delete existing answers. Please confirm the reset.'
+      )
+    ).not.toBeInTheDocument()
   })
 
   it('preserves a confirmed reset across subsequent unsaved type changes', async () => {
@@ -784,6 +797,168 @@ describe('PollManagement', () => {
 
     const [payload] = api.poll.change.mock.calls[0]
     expect(payload.questions[0].questionType).toBe('open')
+    expect(payload.questions[0].reset_answers).toBe(true)
+  })
+
+  it('clears a consumed reset after a stale successful save', async () => {
+    mockPollData = {
+      ...mockPollData,
+      questions: [{ ...choiceQuestion, totalVoteCount: 2 }, openQuestion]
+    }
+    mockSavedData = { ...mockSavedData, questions: mockPollData.questions }
+    mockChangePending = true
+
+    renderManagement({ likertEnabled: true })
+    fireEvent.click(await screen.findByText('First question'))
+    const likertTypeButton = screen
+      .getAllByRole('button', { name: 'Likert scale' })
+      .find((button) => button.classList.contains('poll-management__answer-type-btn'))
+    fireEvent.click(likertTypeButton)
+    fireEvent.click(screen.getByRole('button', { name: 'Change answer type' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    fireEvent.change(screen.getByRole('textbox', { name: /Question/ }), {
+      target: { value: 'Edited while saving' }
+    })
+
+    await act(async () => {
+      mockLastChangeDeferred.resolve(mockSavedData)
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const [payload] = api.poll.change.mock.calls[1]
+    expect(payload.questions[0].label).toBe('Edited while saving')
+    expect(payload.questions[0].reset_answers).toBe(false)
+  })
+
+  it('merges saved choice IDs into newer edits after a stale save', async () => {
+    const labels = [
+      'Strongly disagree',
+      'Disagree',
+      'Neither agree nor disagree',
+      'Agree',
+      'Strongly agree'
+    ]
+    mockPollData = { ...mockPollData, questions: [choiceQuestion, openQuestion] }
+    mockSavedData = {
+      ...mockSavedData,
+      questions: [
+        {
+          ...choiceQuestion,
+          questionType: 'likert',
+          is_likert: true,
+          is_open: false,
+          multiple_choice: false,
+          choices: labels.map((label, index) => ({
+            id: 70 + index,
+            label,
+            is_other_choice: false,
+            is_likert_no_answer: false
+          }))
+        },
+        openQuestion
+      ]
+    }
+    mockChangePending = true
+
+    renderManagement({ likertEnabled: true })
+    fireEvent.click(await screen.findByText('First question'))
+    const likertTypeButton = screen
+      .getAllByRole('button', { name: 'Likert scale' })
+      .find((button) => button.classList.contains('poll-management__answer-type-btn'))
+    fireEvent.click(likertTypeButton)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    fireEvent.change(screen.getByRole('textbox', { name: /Question/ }), {
+      target: { value: 'Edited while saving' }
+    })
+
+    await act(async () => {
+      mockLastChangeDeferred.resolve(mockSavedData)
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const [payload] = api.poll.change.mock.calls[1]
+    expect(payload.questions[0].label).toBe('Edited while saving')
+    expect(payload.questions[0].reset_answers).toBe(false)
+    expect(payload.questions[0].choices.map((choice) => choice.id)).toEqual([
+      70, 71, 72, 73, 74
+    ])
+  })
+
+  it('does not show a reset prompt for a question deleted while saving', async () => {
+    mockPollData = {
+      ...mockPollData,
+      questions: [{ ...choiceQuestion, totalVoteCount: 2 }, openQuestion]
+    }
+    mockChangePending = true
+
+    renderManagement({ likertEnabled: true })
+    fireEvent.click(await screen.findByText('First question'))
+    const likertTypeButton = screen
+      .getAllByRole('button', { name: 'Likert scale' })
+      .find((button) => button.classList.contains('poll-management__answer-type-btn'))
+    fireEvent.click(likertTypeButton)
+    fireEvent.click(screen.getByRole('button', { name: 'Change answer type' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    fireEvent.click(screen.getAllByLabelText('Delete question')[0])
+    fireEvent.click(screen.getByLabelText('Confirm delete'))
+
+    await act(async () => {
+      mockLastChangeDeferred.reject({
+        status: 400,
+        responseText: JSON.stringify({
+          questions: [
+            {
+              reset_required: ['Please confirm the reset.'],
+              is_likert: ['Changing the question type will delete existing answers.']
+            }
+          ]
+        })
+      })
+    })
+
+    expect(
+      screen.queryByText(
+        'This question already has answers. Changing the type will delete them.'
+      )
+    ).not.toBeInTheDocument()
+    expect(document.querySelector('#alert')).toHaveTextContent(
+      'The poll could not be updated. Please check the data you entered again.'
+    )
+  })
+
+  it('preserves a reset authorization created while a label save is pending', async () => {
+    mockPollData = {
+      ...mockPollData,
+      questions: [{ ...choiceQuestion, totalVoteCount: 2 }, openQuestion]
+    }
+    mockChangePending = true
+
+    renderManagement({ likertEnabled: true })
+    fireEvent.click(await screen.findByText('First question'))
+    fireEvent.change(screen.getByRole('textbox', { name: /Question/ }), {
+      target: { value: 'Label edit' }
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const likertTypeButton = screen
+      .getAllByRole('button', { name: 'Likert scale' })
+      .find((button) => button.classList.contains('poll-management__answer-type-btn'))
+    fireEvent.click(likertTypeButton)
+    fireEvent.click(screen.getByRole('button', { name: 'Change answer type' }))
+
+    await act(async () => {
+      mockLastChangeDeferred.resolve(mockSavedData)
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const [payload] = api.poll.change.mock.calls[1]
+    expect(payload.questions[0].label).toBe('Label edit')
     expect(payload.questions[0].reset_answers).toBe(true)
   })
 })
