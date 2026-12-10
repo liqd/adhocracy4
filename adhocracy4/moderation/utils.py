@@ -373,13 +373,13 @@ def get_report_stats(project):
     comment_ct = ContentType.objects.get_for_model(Comment)
     reports = reports | Report.objects.filter(
         content_type=comment_ct,
-        object_pk__in=Comment.objects.filter(project=project).values("pk"),
+        object_pk__in=_comment_base_queryset([project.pk]).values("pk"),
     )
     for model in get_item_models():
         content_type = ContentType.objects.get_for_model(model)
         reports = reports | Report.objects.filter(
             content_type=content_type,
-            object_pk__in=model.objects.filter(module__project=project).values("pk"),
+            object_pk__in=_item_base_queryset(model, [project.pk]).values("pk"),
         )
     latest = reports.order_by("-created").values_list("created", flat=True).first()
     return reports.count(), latest
@@ -388,13 +388,13 @@ def get_report_stats(project):
 def _report_sources(project_ids):
     yield (
         ContentType.objects.get_for_model(Comment),
-        Comment.objects.filter(project_id__in=project_ids),
+        _comment_base_queryset(project_ids),
         "project_id",
     )
     for model in get_item_models():
         yield (
             ContentType.objects.get_for_model(model),
-            model.objects.filter(module__project_id__in=project_ids),
+            _item_base_queryset(model, project_ids),
             "module__project_id",
         )
 

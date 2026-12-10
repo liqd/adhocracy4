@@ -9,7 +9,6 @@ from .models import Comment
 
 
 class CommentSerializer(serializers.ModelSerializer):
-
     """Attention: This class is deprecated, use
     comments_async.serializers.CommentSerializer instead
     """
@@ -33,7 +32,7 @@ class CommentSerializer(serializers.ModelSerializer):
             "last_discussed",
             "is_moderator_marked",
         )
-        exclude = ("creator", "is_blocked")
+        exclude = ("creator", "is_blocked", "is_moderation_feedback")
 
     def to_representation(self, instance):
         """
