@@ -51,7 +51,7 @@ def is_item_visible(state, item):
         state == utils.STATE_ALL
         or (state == utils.STATE_UNREAD and not is_resolved)
         or (state == utils.STATE_RESOLVED and is_resolved)
-        or (state == utils.STATE_READ and is_reviewed)
+        or (state == utils.STATE_READ and is_reviewed and not is_resolved)
     )
 
 
@@ -116,6 +116,8 @@ class ModerationDashboardView(LoginRequiredMixin, generic.TemplateView):
         context = super().get_context_data(**kwargs)
         query = self.request.GET.get("q", "").strip()
         sort = self.request.GET.get("sort", "reports")
+        if sort not in ("reports", "recent", "name"):
+            sort = "reports"
         projects = list(utils.get_moderated_projects(self.request.user))
 
         if query:
@@ -131,13 +133,12 @@ class ModerationDashboardView(LoginRequiredMixin, generic.TemplateView):
             projects.sort(key=lambda project: project.created, reverse=True)
 
         now = timezone.now()
-        report_stats = utils.get_report_stats_by_project(projects)
-        for project in projects:
-            stats = report_stats[project.pk]
-            project.report_count = stats["count"]
-            project.last_report_at = stats["last"]
-
         if sort == "reports":
+            report_stats = utils.get_report_stats_by_project(projects)
+            for project in projects:
+                stats = report_stats[project.pk]
+                project.report_count = stats["count"]
+                project.last_report_at = stats["last"]
             projects.sort(
                 key=lambda project: (
                     project.last_report_at is not None,
@@ -149,6 +150,13 @@ class ModerationDashboardView(LoginRequiredMixin, generic.TemplateView):
         paginator = Paginator(projects, self.paginate_by)
         page_obj = paginator.get_page(self.request.GET.get("page"))
         page_projects = list(page_obj.object_list)
+
+        if sort != "reports":
+            report_stats = utils.get_report_stats_by_project(page_projects)
+            for project in page_projects:
+                stats = report_stats[project.pk]
+                project.report_count = stats["count"]
+                project.last_report_at = stats["last"]
 
         counts = utils.get_moderation_counts_by_project(page_projects)
         phase_ends = utils.get_active_phase_ends_by_project(page_projects, now)
