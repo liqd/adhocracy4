@@ -110,6 +110,7 @@ class ModerationProjectMixin(LoginRequiredMixin):
 
 class ModerationDashboardView(LoginRequiredMixin, generic.TemplateView):
     template_name = "a4moderation/moderation_dashboard.html"
+    paginate_by = 10
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -145,9 +146,13 @@ class ModerationDashboardView(LoginRequiredMixin, generic.TemplateView):
                 reverse=True,
             )
 
-        counts = utils.get_moderation_counts_by_project(projects)
-        phase_ends = utils.get_active_phase_ends_by_project(projects, now)
-        for project in projects:
+        paginator = Paginator(projects, self.paginate_by)
+        page_obj = paginator.get_page(self.request.GET.get("page"))
+        page_projects = list(page_obj.object_list)
+
+        counts = utils.get_moderation_counts_by_project(page_projects)
+        phase_ends = utils.get_active_phase_ends_by_project(page_projects, now)
+        for project in page_projects:
             project_counts = counts[project.pk]
             project.unread_count = project_counts["unread"]
             project.total_count = project_counts["total"]
@@ -160,7 +165,9 @@ class ModerationDashboardView(LoginRequiredMixin, generic.TemplateView):
 
         context.update(
             {
-                "moderated_projects": projects,
+                "moderated_projects": page_projects,
+                "page_obj": page_obj,
+                "is_paginated": page_obj.has_other_pages(),
                 "query": query,
                 "sort": sort,
             }

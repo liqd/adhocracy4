@@ -28,6 +28,7 @@
                     </li>
                 {% endfor %}
             </ul>
+            {% include "a4moderation/includes/project_pagination.html" %}
         {% else %}
             <p>{% translate "You are not moderating any projects yet." %}</p>
         {% endif %}
