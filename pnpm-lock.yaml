@@ -124,8 +124,8 @@ importers:
         specifier: 7.1.1
         version: 7.1.1(eslint@9.39.5)
       esquery:
-        specifier: 1.6.0
-        version: 1.6.0
+        specifier: 1.7.0
+        version: 1.7.0
       globals:
         specifier: 17.8.0
         version: 17.8.0
@@ -2582,8 +2582,8 @@ packages:
     engines: {node: '>=4'}
     hasBin: true
 
-  esquery@1.6.0:
-    resolution: {integrity: sha512-ca9pw9fomFcKPvFLXhBKUK90ZvGibiGOvRJNbjljY7s7uq/5YO4BOzcYtJqExdx99rF6aAcnRxHmcUHcz6sQsg==}
+  esquery@1.7.0:
+    resolution: {integrity: sha512-Ap6G0WQwcU/LHsvLwON1fAQX9Zp0A2Y6Y/cJBl9r/JbW90Zyg4/zbG6zzKa2OTALELarYHmKu0GhpM5EO+7T0g==}
     engines: {node: '>=0.10'}
 
   esrecurse@4.3.0:
@@ -3375,7 +3375,7 @@ packages:
     resolution: {integrity: sha512-rsQ6saQO5ST5Aj6XRFylr5zvarWgzWnrg46zQ1MEOEIHsppdC/8hnN8qMoFvACsPvTioAuysya/TVtog15tyAQ==}
 
   leaflet.markercluster@https://codeload.github.com/liqd/Leaflet.markercluster/tar.gz/88919e61849389e92559b03380674eca63df193d:
-    resolution: {gitHosted: true, tarball: https://codeload.github.com/liqd/Leaflet.markercluster/tar.gz/88919e61849389e92559b03380674eca63df193d}
+    resolution: {gitHosted: true, integrity: sha512-wXPEBVhHBr4JBdwCYFGpZ9z7gP9sWJndZ1jSbAgbL9IdkwKBljhdLzuBXJ4DRyUJqh9O1m3w3xZOatuzr7XAAw==, tarball: https://codeload.github.com/liqd/Leaflet.markercluster/tar.gz/88919e61849389e92559b03380674eca63df193d}
     version: 1.5.4
     peerDependencies:
       leaflet: ^1.3.1
@@ -8178,7 +8178,7 @@ snapshots:
       eslint-scope: 8.4.0
       eslint-visitor-keys: 4.2.1
       espree: 10.4.0
-      esquery: 1.6.0
+      esquery: 1.7.0
       esutils: 2.0.3
       fast-deep-equal: 3.1.3
       file-entry-cache: 8.0.0
@@ -8203,7 +8203,7 @@ snapshots:
 
   esprima@4.0.1: {}
 
-  esquery@1.6.0:
+  esquery@1.7.0:
     dependencies:
       estraverse: 5.3.0
 
