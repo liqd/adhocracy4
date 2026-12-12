@@ -19,6 +19,8 @@ This project (not yet) adheres to [Semantic Versioning](https://semver.org/spec/
 
 ### Fixed
 
+- comments_async: render moderator feedback as rich text instead of escaped HTML
+
 ## mB-v2611.2
 
 ### Fixed
