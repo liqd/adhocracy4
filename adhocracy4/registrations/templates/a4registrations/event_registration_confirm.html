@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}
+    {% if error %}
+        {% translate "Registration not confirmed" %}
+    {% else %}
+        {% translate "Registration confirmed" %}
+    {% endif %}
+    – {{ module.name }}
+{% endblock title %}
+
+{% block content %}
+    <div class="container">
+        <div class="offset-lg-3 col-lg-6" style="padding-bottom: 4rem">
+            {% if error %}
+                <h1>{% translate "Registration not confirmed" %}</h1>
+                <div class="message message--error" role="alert" aria-live="assertive">
+                    {{ error }}
+                </div>
+            {% else %}
+                <h1>{% translate "Registration confirmed" %}</h1>
+                <div class="message message--success" role="status" aria-live="polite">
+                    <p>
+                        {% blocktranslate with title=module.name %}Your registration for {{ title }} is confirmed. We have sent you a confirmation email.{% endblocktranslate %}
+                    </p>
+                </div>
+            {% endif %}
+
+            {% if module %}
+                <p>
+                    {% if event_start %}{{ event_start|date:"d.m.Y H:i" }}{% endif %}
+                    {% if event_start and event_description %}<br />{% endif %}
+                    {{ event_description }}
+                </p>
+                <div class="form-actions u-spacer-top">
+                    <div class="form-actions__left"></div>
+                    <div class="form-actions__right">
+                        <a href="{{ event_url }}" class="button btn btn--primary">{% translate "To the event" %}</a>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+{% endblock content %}

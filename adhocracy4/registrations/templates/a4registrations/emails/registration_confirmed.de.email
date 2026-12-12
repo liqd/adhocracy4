@@ -1,0 +1,42 @@
+{% extends 'email_base.'|add:part_type %}
+{% load i18n %}
+
+{% block subject %}Ihre Anmeldung ist bestätigt: {{ event_title }}{% endblock %}
+
+{% block headline %}Anmeldung bestätigt{% endblock %}
+{% block sub-headline %}{{ event_title }}{% endblock %}
+
+{% block greeting %}Hallo {{ registration.name }},{% endblock %}
+
+{% block content_html %}
+<p>Ihre Anmeldung zu der folgenden Veranstaltung ist bestätigt:</p>
+<p>
+    <b>{{ event_title }}</b>
+    {% if event_start %}<br />{{ event_start|date:"d.m.Y H:i" }} Uhr{% endif %}
+</p>
+{% if event_description %}<p>{{ event_description|striptags|truncatewords:60 }}</p>{% endif %}
+<p>
+    Sollten Sie nicht teilnehmen können, können Sie Ihre Anmeldung jederzeit stornieren:
+    <a href="{{ cancel_url }}">Anmeldung stornieren</a>
+</p>
+{% endblock %}
+
+{% block content_text %}
+Ihre Anmeldung zu der folgenden Veranstaltung ist bestätigt:
+
+{{ event_title }}
+{% if event_start %}{{ event_start|date:"d.m.Y H:i" }} Uhr{% endif %}
+
+{% if event_description %}{{ event_description|striptags|truncatewords:60 }}
+
+{% endif %}
+Sollten Sie nicht teilnehmen können, können Sie Ihre Anmeldung jederzeit stornieren:
+{{ cancel_url }}
+{% endblock %}
+
+{% block cta_url %}{{ event_url }}{% endblock %}
+{% block cta_label %}Veranstaltung anzeigen{% endblock %}
+
+{% block reason %}
+Sie erhalten diese E-Mail, weil Sie sich für die oben genannte Veranstaltung angemeldet haben. Diese E-Mail gehört zur Anmeldung und kann nicht abbestellt werden.
+{% endblock %}

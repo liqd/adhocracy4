@@ -21,7 +21,13 @@
     </tr>
     <tr>
         <td>
+            <h1>{% block headline %}{% endblock %}</h1>
+            <h2>{% block sub-headline %}{% endblock %}</h2>
+            <h3>{% block greeting %}{% endblock %}</h3>
             {% block content %}{% endblock %}
+            {% block content_html %}{% endblock %}
+            <a href="{% block cta_url %}{% endblock %}">{% block cta_label %}{% endblock %}</a>
+            <p>{% block reason %}{% endblock %}</p>
         </td>
     </tr>
 </table>

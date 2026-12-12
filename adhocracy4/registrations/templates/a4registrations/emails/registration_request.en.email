@@ -1,0 +1,38 @@
+{% extends 'email_base.'|add:part_type %}
+{% load i18n %}
+
+{% block subject %}Please confirm your registration: {{ event_title }}{% endblock %}
+
+{% block headline %}Confirm your registration{% endblock %}
+{% block sub-headline %}{{ event_title }}{% endblock %}
+
+{% block greeting %}Hello {{ registration.name }},{% endblock %}
+
+{% block content_html %}
+<p>thank you for registering for the following event:</p>
+<p>
+    <b>{{ event_title }}</b>
+    {% if event_start %}<br />{{ event_start|date:"d.m.Y H:i" }}{% endif %}
+</p>
+{% if event_description %}<p>{{ event_description|striptags|truncatewords:60 }}</p>{% endif %}
+<p>Please confirm your registration using the following link. Your place is only reserved after you have confirmed. The link is valid for 72 hours.</p>
+{% endblock %}
+
+{% block content_text %}
+thank you for registering for the following event:
+
+{{ event_title }}
+{% if event_start %}{{ event_start|date:"d.m.Y H:i" }}{% endif %}
+
+{% if event_description %}{{ event_description|striptags|truncatewords:60 }}
+
+{% endif %}
+Please confirm your registration using the following link. Your place is only reserved after you have confirmed. The link is valid for 72 hours.
+{% endblock %}
+
+{% block cta_url %}{{ confirm_url }}{% endblock %}
+{% block cta_label %}Confirm registration{% endblock %}
+
+{% block reason %}
+You are receiving this email because you registered for the event above. This email is part of the registration and cannot be unsubscribed from.
+{% endblock %}

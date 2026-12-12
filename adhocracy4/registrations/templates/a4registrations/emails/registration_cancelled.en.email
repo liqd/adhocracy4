@@ -1,0 +1,34 @@
+{% extends 'email_base.'|add:part_type %}
+{% load i18n %}
+
+{% block subject %}Your registration was cancelled: {{ event_title }}{% endblock %}
+
+{% block headline %}Registration cancelled{% endblock %}
+{% block sub-headline %}{{ event_title }}{% endblock %}
+
+{% block greeting %}Hello {{ registration.name }},{% endblock %}
+
+{% block content_html %}
+<p>your registration for the following event has been cancelled and your place has been freed:</p>
+<p>
+    <b>{{ event_title }}</b>
+    {% if event_start %}<br />{{ event_start|date:"d.m.Y H:i" }}{% endif %}
+</p>
+<p>If you would like to attend after all, you can register again on the event page.</p>
+{% endblock %}
+
+{% block content_text %}
+your registration for the following event has been cancelled and your place has been freed:
+
+{{ event_title }}
+{% if event_start %}{{ event_start|date:"d.m.Y H:i" }}{% endif %}
+
+If you would like to attend after all, you can register again on the event page.
+{% endblock %}
+
+{% block cta_url %}{{ event_url }}{% endblock %}
+{% block cta_label %}Show event{% endblock %}
+
+{% block reason %}
+You are receiving this email because you registered for the event above. This email is part of the registration and cannot be unsubscribed from.
+{% endblock %}
