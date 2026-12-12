@@ -3,6 +3,7 @@ import uuid
 
 from django.conf import settings
 from django.core.files.base import ContentFile
+from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -36,7 +37,7 @@ class ChoiceSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Choice
-        fields = ("id", "label", "count", "is_other_choice")
+        fields = ("id", "label", "count", "is_other_choice", "is_likert_no_answer")
 
     def get_count(self, choice: Choice) -> int:
         if choice.question.is_confidential or choice.question.poll.results_hidden:
@@ -60,6 +61,7 @@ class QuestionSerializer(serializers.ModelSerializer):
 
     isReadOnly = serializers.SerializerMethodField(method_name="get_is_read_only")
     authenticated = serializers.SerializerMethodField()
+    questionType = serializers.SerializerMethodField(method_name="get_question_type")
     choices = ChoiceSerializer(many=True)
     userChoices = serializers.SerializerMethodField(method_name="get_user_choices")
     answers = serializers.SerializerMethodField(method_name="get_answers")
@@ -79,6 +81,7 @@ class QuestionSerializer(serializers.ModelSerializer):
     totalAnswerCount = serializers.SerializerMethodField(
         method_name="get_total_answer_count"
     )
+    hasResponses = serializers.SerializerMethodField(method_name="get_has_responses")
     image_base64 = serializers.CharField(
         required=False, allow_blank=True, allow_null=True, write_only=True
     )
@@ -97,8 +100,10 @@ class QuestionSerializer(serializers.ModelSerializer):
             "image_help_text",
             "multiple_choice",
             "is_open",
+            "is_likert",
             "is_confidential",
             "is_mandatory",
+            "questionType",
             "isReadOnly",
             "authenticated",
             "choices",
@@ -110,6 +115,7 @@ class QuestionSerializer(serializers.ModelSerializer):
             "totalVoteCount",
             "totalVoteCountMulti",
             "totalAnswerCount",
+            "hasResponses",
         )
 
     def get_image_url(self, question):
@@ -117,6 +123,9 @@ class QuestionSerializer(serializers.ModelSerializer):
 
     def get_image_help_text(self, question):
         return str(question._meta.get_field("image").help_text)
+
+    def get_question_type(self, question):
+        return question.question_type
 
     def _base64_to_image(self, base64_str):
         if "base64," in base64_str:
@@ -222,6 +231,28 @@ class QuestionSerializer(serializers.ModelSerializer):
             return 0
         return getattr(question, "answer_count", -1)
 
+    def get_has_responses(self, question):
+        """Return whether a question has responses, visible to poll editors only.
+
+        This lets the dashboard warn before changing the question type even when
+        result counts are hidden, without exposing the counts publicly.
+        """
+        if not (
+            getattr(question, "vote_count", 0) or getattr(question, "answer_count", 0)
+        ):
+            return False
+        request = self.context.get("request")
+        if not request:
+            return False
+        module = question.poll.module
+        cache = getattr(self, "_change_poll_permission_cache", None)
+        if cache is None:
+            cache = {}
+            self._change_poll_permission_cache = cache
+        if module.pk not in cache:
+            cache[module.pk] = request.user.has_perm("a4polls.change_poll", module)
+        return cache[module.pk]
+
     def validate(self, data):
         image_base64 = data.get("image_base64")
         image_alt_text = data.get("image_alt_text", "")
@@ -312,19 +343,28 @@ class PollSerializer(serializers.ModelSerializer):
             return instance
 
         service = PollUpdateService(instance, request)
-        service.update_allow_unregistered(validated_data)
-        service.update_hide_results(validated_data)
-        service.update_presentation_mode(validated_data)
-
         questions_data = service.parse_questions()
-        if not questions_data:
-            return instance
 
-        if getattr(settings, "A4_POLL_QUESTION_IMAGES", True):
-            service.validate_question_images(questions_data)
+        with transaction.atomic():
+            if questions_data:
+                # Lock every question of the poll in a stable order, including
+                # questions removed by this request. Votes lock their questions
+                # in the same order, so deletes cannot form a lock cycle.
+                list(
+                    Question.objects.select_for_update()
+                    .filter(poll=instance)
+                    .order_by("id")
+                )
+                service.validate_questions(questions_data)
 
-        service.delete_removed_questions(questions_data)
-        service.save_questions(questions_data)
-        service.send_component_updated_signal()
+            service.update_allow_unregistered(validated_data)
+            service.update_hide_results(validated_data)
+            service.update_presentation_mode(validated_data)
+            if questions_data:
+                service.delete_removed_questions(questions_data)
+                service.save_questions(questions_data)
+
+        if questions_data:
+            service.send_component_updated_signal()
 
         return instance

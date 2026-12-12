@@ -1,6 +1,36 @@
+import django from 'django'
+
 let maxLocalKey = 0
 
 export const getNextLocalKey = () => 'local_' + (maxLocalKey++)
+
+export const QUESTION_TYPES = {
+  OPEN: 'open',
+  SINGLE: 'single',
+  MULTIPLE: 'multiple',
+  LIKERT: 'likert'
+}
+
+const QUESTION_TYPE_VALUES = Object.values(QUESTION_TYPES)
+
+/** Prefer the canonical API type, fall back to the legacy flags. */
+export const getQuestionType = (question) => {
+  if (QUESTION_TYPE_VALUES.includes(question?.questionType)) {
+    return question.questionType
+  }
+  if (question?.is_likert) return QUESTION_TYPES.LIKERT
+  if (question?.is_open) return QUESTION_TYPES.OPEN
+  if (question?.multiple_choice) return QUESTION_TYPES.MULTIPLE
+  return QUESTION_TYPES.SINGLE
+}
+
+export const getDefaultLikertLabels = () => [
+  django.gettext('Strongly disagree'),
+  django.gettext('Disagree'),
+  django.gettext('Neither agree nor disagree'),
+  django.gettext('Agree'),
+  django.gettext('Strongly agree')
+]
 
 /** Only used in tests to make generated keys deterministic. */
 export const resetLocalKeys = () => {
@@ -10,15 +40,42 @@ export const resetLocalKeys = () => {
 export const createEmptyChoice = (isOther = false) => ({
   key: getNextLocalKey(),
   label: isOther ? 'other' : '',
-  is_other_choice: isOther
+  is_other_choice: isOther,
+  is_likert_no_answer: false
+})
+
+export const createLikertChoice = (label, isNoAnswer = false) => ({
+  key: getNextLocalKey(),
+  label,
+  is_other_choice: false,
+  is_likert_no_answer: isNoAnswer
+})
+
+export const createEmptyLikertQuestion = () => ({
+  key: getNextLocalKey(),
+  label: '',
+  help_text: '',
+  questionType: QUESTION_TYPES.LIKERT,
+  multiple_choice: false,
+  is_open: false,
+  is_likert: true,
+  is_confidential: false,
+  choices: getDefaultLikertLabels().map((label) => createLikertChoice(label)),
+  image_base64: null,
+  image_url: null,
+  image_alt_text: ''
 })
 
 export const createEmptyQuestion = (isOpen, multipleChoice = false) => ({
   key: getNextLocalKey(),
   label: '',
   help_text: '',
+  questionType: isOpen
+    ? QUESTION_TYPES.OPEN
+    : (multipleChoice ? QUESTION_TYPES.MULTIPLE : QUESTION_TYPES.SINGLE),
   multiple_choice: multipleChoice,
   is_open: isOpen,
+  is_likert: false,
   is_confidential: false,
   choices: isOpen ? [] : [createEmptyChoice(), createEmptyChoice()],
   image_base64: null,
@@ -52,6 +109,7 @@ const READ_ONLY_QUESTION_FIELDS = [
   'totalVoteCount',
   'totalVoteCountMulti',
   'totalAnswerCount',
+  'hasResponses',
   'isReadOnly',
   'authenticated',
   'count'

@@ -1,11 +1,14 @@
 import React, { useState } from 'react'
 import django from 'django'
 
+import { getQuestionType, QUESTION_TYPES } from './utils'
+
 const TRANSLATED = {
   untitled: django.gettext('Untitled question'),
   multipleChoice: django.gettext('Multiple choice'),
   singleChoice: django.gettext('Single choice'),
   open: django.gettext('Open question'),
+  likert: django.gettext('Likert scale'),
   delete: django.gettext('Delete question'),
   confirmDelete: django.gettext('Confirm delete'),
   cancelDelete: django.gettext('Cancel delete'),
@@ -15,10 +18,12 @@ const TRANSLATED = {
 }
 
 const typeLabel = (question) => {
-  if (question.is_open) {
-    return TRANSLATED.open
-  }
-  return question.multiple_choice ? TRANSLATED.multipleChoice : TRANSLATED.singleChoice
+  const type = getQuestionType(question)
+  if (type === QUESTION_TYPES.OPEN) return TRANSLATED.open
+  if (type === QUESTION_TYPES.LIKERT) return TRANSLATED.likert
+  return type === QUESTION_TYPES.MULTIPLE
+    ? TRANSLATED.multipleChoice
+    : TRANSLATED.singleChoice
 }
 
 export const QuestionListItem = ({

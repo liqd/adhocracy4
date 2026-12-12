@@ -39,9 +39,15 @@ class AbstractXlsxExportView(generic.View):
             for colnum, field in enumerate(row):
                 worksheet.write(rownum, colnum, self._clean_field(field))
 
+        self.write_extra_worksheets(workbook)
+
         workbook.close()
 
         return response
+
+    def write_extra_worksheets(self, workbook):
+        """Hook for subclasses that need additional sheets."""
+        return
 
     def _clean_field(self, field):
         if isinstance(field, str):

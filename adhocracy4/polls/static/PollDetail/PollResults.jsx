@@ -1,7 +1,9 @@
 import React, { useState, useCallback, useMemo } from 'react'
 import django from 'django'
 
+import { getQuestionType, QUESTION_TYPES } from '../PollDashboard/utils'
 import { ChoiceRow } from './ChoiceRow'
+import PollLikertResults from './PollLikertResults'
 import QuestionImage from './QuestionImage'
 
 const PollQuestionSlider = ({ answers, isUserAnswer }) => {
@@ -153,6 +155,15 @@ const PollResult = ({ question }) => {
           {django.gettext('Answers to this question will be visible only to the initiators of this project.')}
         </p>
       </div>
+    )
+  }
+
+  if (getQuestionType(question) === QUESTION_TYPES.LIKERT) {
+    return (
+      <PollLikertResults
+        question={question}
+        userChoices={question.userChoices}
+      />
     )
   }
 
