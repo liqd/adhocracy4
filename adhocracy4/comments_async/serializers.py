@@ -87,7 +87,7 @@ class CommentSerializer(serializers.ModelSerializer):
             "comment_content_type",
             "user_info",
         )
-        exclude = ("creator",)
+        exclude = ("creator", "is_resolved", "resolved_at", "is_moderation_feedback")
 
     def to_representation(self, instance):
         """
