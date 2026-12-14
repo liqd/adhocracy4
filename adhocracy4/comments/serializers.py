@@ -32,7 +32,13 @@ class CommentSerializer(serializers.ModelSerializer):
             "last_discussed",
             "is_moderator_marked",
         )
-        exclude = ("creator", "is_blocked", "is_moderation_feedback")
+        exclude = (
+            "creator",
+            "is_blocked",
+            "is_resolved",
+            "resolved_at",
+            "is_moderation_feedback",
+        )
 
     def to_representation(self, instance):
         """
