@@ -18,6 +18,30 @@ describe('CommentForm Component', () => {
     expect(tree).toMatchSnapshot()
   })
 
+  test('renders the placeholder by default', () => {
+    render(<CommentForm {...defaultProps} />)
+    expect(screen.getByLabelText(/Your comment/)).toHaveAttribute(
+      'placeholder',
+      'Share your thoughts'
+    )
+  })
+
+  test('hides the placeholder when disabled', () => {
+    render(<CommentForm {...defaultProps} showPlaceholder={false} />)
+    expect(screen.getByLabelText(/Your comment/)).not.toHaveAttribute(
+      'placeholder'
+    )
+  })
+
+  test('hides the reply placeholder when disabled', () => {
+    render(
+      <CommentForm {...defaultProps} parentIndex={0} showPlaceholder={false} />
+    )
+    expect(screen.getByLabelText(/Your reply/)).not.toHaveAttribute(
+      'placeholder'
+    )
+  })
+
   test('submit button cannot be pressed multiple times', async () => {
     render(<CommentForm {...defaultProps} />)
 

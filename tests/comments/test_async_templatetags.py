@@ -48,6 +48,7 @@ def test_react_rating_anonymous(rf, question, comment):
             "withCategories": False,
             "useModeratorMarked": False,
             "noControlBar": False,
+            "showPlaceholder": True,
         }
 
 
@@ -66,6 +67,7 @@ def test_react_rating_user(rf, user, phase_factory, question_factory, comment):
             "withCategories": False,
             "useModeratorMarked": False,
             "noControlBar": False,
+            "showPlaceholder": True,
         }
 
 
@@ -107,6 +109,7 @@ def test_react_comment_render_anonymous_with_categories(rf, question):
             "withCategories": True,
             "useModeratorMarked": False,
             "noControlBar": False,
+            "showPlaceholder": True,
         }
 
 
@@ -127,6 +130,7 @@ def test_react_comment_render_anonymous_use_moderator_marked(
             "withCategories": False,
             "useModeratorMarked": True,
             "noControlBar": False,
+            "showPlaceholder": True,
         }
 
 
@@ -147,4 +151,13 @@ def test_react_comment_render_user_use_moderator_marked_with_categories(
             "withCategories": True,
             "useModeratorMarked": True,
             "noControlBar": False,
+            "showPlaceholder": True,
         }
+
+
+@pytest.mark.django_db
+@override_settings(A4_COMMENTS_SHOW_PLACEHOLDER=False)
+def test_react_comment_render_show_placeholder_disabled(rf, question):
+    user = AnonymousUser()
+    props = react_comment_render_for_props(rf, user, question)
+    assert props["showPlaceholder"] is False

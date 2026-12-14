@@ -73,6 +73,7 @@ const CommentList = (props) => {
               setCommentEditError={props.setCommentEditError}
               hideNotification={props.hideNotification}
               userImage={props.userImage}
+              showPlaceholder={props.showPlaceholder}
             >{comment.comment}
             </Comment>
           )

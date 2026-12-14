@@ -502,6 +502,7 @@ export const CommentBox = (props) => {
           setCommentError={setMainError}
           hideNotification={handleHideNotification}
           userImage={userImage}
+          showPlaceholder={props.showPlaceholder}
         />
       </div>
       <CommentList
@@ -526,6 +527,7 @@ export const CommentBox = (props) => {
         setCommentEditError={setEditError}
         hideNotification={handleHideNotification}
         userImage={userImage}
+        showPlaceholder={props.showPlaceholder}
       />
       <div className={loading ? 'u-spinner__container' : 'd-none'}>
         <i className="fa fa-spinner fa-pulse" aria-hidden="true" />
