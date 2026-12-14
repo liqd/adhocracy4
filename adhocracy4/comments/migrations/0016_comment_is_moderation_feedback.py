@@ -10,9 +10,21 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.AddField(
-            model_name="comment",
-            name="is_moderation_feedback",
-            field=models.BooleanField(default=False),
+        migrations.SeparateDatabaseAndState(
+            database_operations=[
+                migrations.RunSQL(
+                    "ALTER TABLE a4comments_comment ADD COLUMN "
+                    "is_moderation_feedback boolean NOT NULL DEFAULT FALSE;",
+                    reverse_sql="ALTER TABLE a4comments_comment "
+                    "DROP COLUMN is_moderation_feedback;",
+                ),
+            ],
+            state_operations=[
+                migrations.AddField(
+                    model_name="comment",
+                    name="is_moderation_feedback",
+                    field=models.BooleanField(default=False),
+                ),
+            ],
         ),
     ]
