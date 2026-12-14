@@ -10,9 +10,12 @@ This project (not yet) adheres to [Semantic Versioning](https://semver.org/spec/
 ### Added
 
 - captcha: add reusable Cap captcha field, widget and poll component
+- comments_async: allow projects to hide the comment and reply placeholders via `A4_COMMENTS_SHOW_PLACEHOLDER`
 
 ### Changed
 ### Fixed
+
+- images: let project templates place the Uppy upload trigger themselves and initialize the default dropzone without an action parent
 
 ## mB-v2611.2
 

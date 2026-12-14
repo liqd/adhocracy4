@@ -485,6 +485,7 @@ export default class Comment extends React.Component {
                 setCommentEditError={this.props.setCommentEditError}
                 hideNotification={this.props.hideNotification}
                 userImage={this.props.userImage}
+                showPlaceholder={this.props.showPlaceholder}
               />}
 
             {this.state.showReplyForm &&
@@ -522,6 +523,7 @@ export default class Comment extends React.Component {
                   setCommentError={this.props.setCommentError}
                   showCancel
                   handleCancel={this.hideReplyForm.bind(this)}
+                  showPlaceholder={this.props.showPlaceholder}
                 />
               </div>}
           </div>}

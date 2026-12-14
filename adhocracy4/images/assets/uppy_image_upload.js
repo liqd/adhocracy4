@@ -165,7 +165,7 @@ function initContainer (container) {
   const uploadField = container.closest('.uppy-image-upload-field')
   const trigger = uploadField?.querySelector('[data-uppy-trigger]')
   const actionParent = uploadField?.querySelector('.upload-wrapper__action-parent')
-  if (!input || !trigger || !actionParent) {
+  if (!input || !trigger) {
     return
   }
 
@@ -181,7 +181,12 @@ function initContainer (container) {
     }
   }
 
-  actionParent.insertBefore(trigger, actionParent.firstChild)
+  // Projects may place the trigger in the legacy action parent themselves.
+  // Only move it when it is still rendered outside, so both the a4 dropzone
+  // default and project template overrides work.
+  if (actionParent && !actionParent.contains(trigger)) {
+    actionParent.insertBefore(trigger, actionParent.firstChild)
+  }
 
   container.dataset.uppyInitialized = 'true'
 

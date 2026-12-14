@@ -38,6 +38,20 @@ describe('CommentBox Component', () => {
     expect(loading.closest('div')).toHaveClass('d-none')
   })
 
+  test('hides the placeholder when disabled', () => {
+    api.comments.setComments({
+      results: [],
+      has_commenting_permission: true,
+      project_is_public: true,
+      use_org_terms_of_use: false,
+      user_has_agreed: true
+    })
+    render(<CommentBox {...defaultProps} showPlaceholder={false} />)
+    expect(screen.getByLabelText(/Your comment/)).not.toHaveAttribute(
+      'placeholder'
+    )
+  })
+
   test('more comments are fetched on scroll', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       json: () => {
