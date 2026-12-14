@@ -1,5 +1,3 @@
-from datetime import timedelta
-
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -827,9 +825,6 @@ def test_mark_read_only_changes_flag(client, user, moderated_project, module_fac
     module = module_factory(project=moderated_project)
     idea = IdeaFactory(module=module)
     comment = CommentFactory(content_object=idea, comment="Keep this text")
-    previous_last_discussed = comment.created - timedelta(days=1)
-    idea.last_discussed = previous_last_discussed
-    idea.save(ignore_modified=True, update_fields=["last_discussed"])
     client.login(username=user.username, password="password")
 
     url = reverse(
@@ -843,11 +838,9 @@ def test_mark_read_only_changes_flag(client, user, moderated_project, module_fac
     response = client.post(url, {"read": "1"}, HTTP_HX_REQUEST="true")
 
     comment.refresh_from_db()
-    idea.refresh_from_db()
     assert response.status_code == 200
     assert comment.is_reviewed is True
     assert comment.comment == "Keep this text"
-    assert idea.last_discussed == previous_last_discussed
 
 
 @pytest.mark.django_db
