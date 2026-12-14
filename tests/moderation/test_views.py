@@ -790,7 +790,6 @@ def test_edit_view_renders_comment_form(
     )
 
     assert response.status_code == 200
-    assert response.context["edit_mode"] is True
     assert b'name="comment"' in response.content
     assert b'type="submit"' in response.content
 
@@ -816,7 +815,6 @@ def test_edit_view_renders_item_feedback_form(
     )
 
     assert response.status_code == 200
-    assert response.context["edit_mode"] is True
     assert b'name="moderator_status"' in response.content
 
 

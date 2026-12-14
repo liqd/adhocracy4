@@ -304,12 +304,11 @@ class ModerationItemFeedbackView(
             return forms.ModerationCommentFeedbackForm(data=data, item=item)
         return forms.ModerationItemFeedbackForm(data=data, item=item)
 
-    def _context(self, item, form, is_dialog, state=utils.STATE_ALL):
+    def _context(self, item, form, state=utils.STATE_ALL):
         return {
             "project": self.project,
             "item": utils.build_moderation_item(item),
             "form": form,
-            "is_dialog": is_dialog,
             "state": state,
             "content_type": self.request.POST.get(
                 "content_type",
@@ -324,14 +323,14 @@ class ModerationItemFeedbackView(
 
     def _render_form(self, request, item, form, state, is_htmx):
         template = (
-            "a4moderation/includes/feedback_form.html"
+            "a4moderation/includes/feedback_form_dialog.html"
             if is_htmx
             else "a4moderation/feedback_form.html"
         )
         return render(
             request,
             template,
-            self._context(item, form, is_dialog=is_htmx, state=state),
+            self._context(item, form, state=state),
         )
 
     def get(self, request, *args, **kwargs):
@@ -506,11 +505,10 @@ class ModerationItemEditView(
         state = get_moderation_state(request)
         return render(
             request,
-            "a4moderation/includes/moderation_item.html",
+            "a4moderation/includes/moderation_item_edit.html",
             {
                 "item": utils.build_moderation_item(item),
                 "form": form,
-                "edit_mode": True,
                 "feedback_mode": self._is_feedback(),
                 "state": state,
                 "project": self.project,
@@ -547,11 +545,10 @@ class ModerationItemEditView(
             return response
         return render(
             request,
-            "a4moderation/includes/moderation_item.html",
+            "a4moderation/includes/moderation_item_edit.html",
             {
                 "item": utils.build_moderation_item(item),
                 "form": form,
-                "edit_mode": True,
                 "feedback_mode": self._is_feedback(request.POST),
                 "state": get_moderation_state(request),
                 "project": self.project,
