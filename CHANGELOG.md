@@ -15,7 +15,7 @@ This project (not yet) adheres to [Semantic Versioning](https://semver.org/spec/
 ### Changed
 ### Fixed
 
-- images: let project templates place the Uppy upload trigger themselves and initialize the default dropzone without an action parent
+- images: let project templates place the Uppy upload trigger themselves, add a fallback preview for dropzones without one, and initialize the default dropzone without an action parent
 
 ## mB-v2611.2
 

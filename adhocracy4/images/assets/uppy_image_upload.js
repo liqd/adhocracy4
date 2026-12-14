@@ -53,6 +53,31 @@ function setPreviewImages (inputId, src) {
     })
 }
 
+function ensurePreviewElement (uploadField, inputId) {
+  // The a4 dropzone template relies on the field widget to render an image.
+  // Projects can override the widget without one; create a fallback preview
+  // so an accepted upload still gets visible feedback in the dropzone.
+  if (
+    !uploadField ||
+    !uploadField.classList.contains('uppy-image-upload-field--dropzone')
+  ) {
+    return
+  }
+
+  if (uploadField.querySelector('img[data-upload-preview="' + inputId + '"]')) {
+    return
+  }
+
+  const preview = document.createElement('div')
+  preview.className = 'upload-wrapper__preview'
+  const img = document.createElement('img')
+  img.setAttribute('data-upload-preview', inputId)
+  img.alt = ''
+  preview.appendChild(img)
+  const trigger = uploadField.querySelector('[data-uppy-trigger]')
+  uploadField.insertBefore(preview, trigger || null)
+}
+
 const readGenerations = new Map()
 
 function saveToSessionStorage (inputId, file) {
@@ -227,6 +252,7 @@ function initContainer (container) {
     dataTransfer.items.add(imageFile)
     input.files = dataTransfer.files
 
+    ensurePreviewElement(uploadField, config.inputId)
     saveToSessionStorage(config.inputId, imageFile)
 
     if (clearCheckbox) {
