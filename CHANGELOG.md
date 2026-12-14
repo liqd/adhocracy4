@@ -11,6 +11,8 @@ This project (not yet) adheres to [Semantic Versioning](https://semver.org/spec/
 
 - captcha: add reusable Cap captcha field, widget and poll component
 - comments_async: allow projects to hide the comment and reply placeholders via `A4_COMMENTS_SHOW_PLACEHOLDER`
+- moderation: add a moderation dashboard for comments and items with
+  read/resolved tabs, filtering, sorting, inline editing and comment deletion
 
 ### Changed
 
@@ -21,6 +23,18 @@ This project (not yet) adheres to [Semantic Versioning](https://semver.org/spec/
 ### Fixed
 
 - images: let project templates place the Uppy upload trigger themselves, add a fallback preview for dropzones without one, and initialize the default dropzone without an action parent
+- moderation: hide deleted comments and only show moderator feedback for
+  comments.
+- moderation: close the feedback dialog after saving and prevent duplicate
+  submissions.
+- moderation: list comment replies as separate items and keep moderator
+  feedback for a comment in the parent card.
+- moderation: update filter counts and tab links when filtering by content
+  type, and submit the project overview sorting on change.
+- moderation: make "unread" contain all open items and update counts when
+  resolving or reopening items.
+- moderation: crop long item texts and place the collapse action below the full
+  text.
 
 ## mB-v2611.2
 

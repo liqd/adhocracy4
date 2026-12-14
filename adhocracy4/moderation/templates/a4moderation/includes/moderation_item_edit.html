@@ -1,0 +1,37 @@
+{% load i18n easy_thumbnails_tags %}
+{% translate "Add feedback" as feedback_label %}
+<li class="moderation-item{% if not item.is_reviewed %} moderation-item--unread{% endif %}"
+    id="moderation-item-{{ item.key }}">
+    <div class="u-border p-4 mb-3">
+        {% include "a4moderation/includes/moderation_item_header.html" %}
+        <form method="post"
+              action="{% url 'a4moderation:item-edit' project.pk item.type item.pk %}?state={{ state }}&content_type={{ content_type }}&ordering={{ ordering }}{% if page %}&page={{ page }}{% endif %}"
+              hx-post="{% url 'a4moderation:item-edit' project.pk item.type item.pk %}?state={{ state }}&content_type={{ content_type }}&ordering={{ ordering }}{% if page %}&page={{ page }}{% endif %}"
+              hx-target="closest .moderation-item"
+              hx-swap="outerHTML">
+            {% csrf_token %}
+            {% if feedback_mode %}<input type="hidden" name="feedback" value="1">{% endif %}
+            <input type="hidden" name="state" value="{{ state }}">
+            <input type="hidden" name="content_type" value="{{ content_type }}">
+            <input type="hidden" name="ordering" value="{{ ordering }}">
+            {% if page %}<input type="hidden" name="page" value="{{ page }}">{% endif %}
+            {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+            {% for field in form %}
+                <div class="form-group mb-2">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<p class="form-hint">{{ field.help_text }}</p>{% endif %}
+                    {% for error in field.errors %}<p class="form-error">{{ error }}</p>{% endfor %}
+                </div>
+            {% endfor %}
+            <div class="d-flex gap-2">
+                <button class="btn btn--primary" type="submit">{% translate "Save" %}</button>
+                <a class="btn btn--light"
+                   href="{% url 'a4moderation:item-edit' project.pk item.type item.pk %}?cancel=1&state={{ state }}&content_type={{ content_type }}&ordering={{ ordering }}{% if page %}&page={{ page }}{% endif %}"
+                   hx-get="{% url 'a4moderation:item-edit' project.pk item.type item.pk %}?cancel=1&state={{ state }}&content_type={{ content_type }}&ordering={{ ordering }}{% if page %}&page={{ page }}{% endif %}"
+                   hx-target="closest .moderation-item"
+                   hx-swap="outerHTML">{% translate "Cancel" %}</a>
+            </div>
+        </form>
+    </div>
+</li>

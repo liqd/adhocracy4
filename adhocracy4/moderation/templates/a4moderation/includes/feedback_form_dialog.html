@@ -1,0 +1,22 @@
+{% load i18n %}
+<div class="moderation-feedback-form">
+    <h2 class="mt-0">{% translate "Official feedback" %}</h2>
+    <form method="post"
+          class="general-form"
+          action="{% url 'a4moderation:item-feedback' project.pk item.type item.pk %}?state={{ state }}"
+          hx-post="{% url 'a4moderation:item-feedback' project.pk item.type item.pk %}?state={{ state }}"
+          hx-target="#moderation-feedback-dialog-body"
+          hx-swap="innerHTML"
+          hx-disabled-elt="find button[type='submit']">
+        {% include "a4moderation/includes/feedback_form_fields.html" %}
+        <div class="row">
+            <div class="col-6">
+                <button type="button" class="btn btn--none" data-moderation-dialog-close>{% translate "Cancel" %}</button>
+            </div>
+            <div class="col-6 d-flex">
+                <button class="btn btn--default a4-comments__submit-input ms-auto"
+                        type="submit">{% translate "Save" %}</button>
+            </div>
+        </div>
+    </form>
+</div>
