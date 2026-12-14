@@ -9,6 +9,7 @@
         <input type="hidden" name="state" value="{{ state }}">
         <input type="hidden" name="content_type" value="{{ content_type }}">
         <input type="hidden" name="ordering" value="{{ ordering }}">
+        {% if page %}<input type="hidden" name="page" value="{{ page }}">{% endif %}
         {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
         {% for field in form %}
             <div class="form-group mb-2">

@@ -1,8 +1,16 @@
+from datetime import timedelta
+
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from adhocracy4.comments.models import Comment
 from adhocracy4.moderation import utils
+from adhocracy4.moderation.forms import ModerationCommentEditForm
+from adhocracy4.moderation.forms import ModerationItemFeedbackForm
 from tests.apps.ideas.factories import IdeaFactory
+from tests.apps.moderatorfeedback.factories import ModeratorFeedbackFactory
 from tests.comments.factories import ChildCommentFactory
 from tests.comments.factories import CommentFactory
 
@@ -583,9 +591,7 @@ def test_comments_and_replies_are_listed_as_own_items(
 
     response_items = list(utils.get_moderation_queryset(moderated_project))
     comment_pks = [
-        row["pk"]
-        for row in response_items
-        if row["item_type"] == "a4comments.comment"
+        row["pk"] for row in response_items if row["item_type"] == "a4comments.comment"
     ]
 
     assert comment.pk in comment_pks
@@ -617,6 +623,7 @@ def test_delete_comment(client, user, moderated_project, module_factory):
 
     comment.refresh_from_db()
     assert response.status_code == 200
+    assert response.content == b""
     assert comment.is_censored is True
     assert comment.comment == ""
 
@@ -649,9 +656,7 @@ def test_delete_idea(client, user, moderated_project, module_factory):
 
 
 @pytest.mark.django_db
-def test_reply_cannot_receive_feedback(
-    client, user, moderated_project, module_factory
-):
+def test_reply_cannot_receive_feedback(client, user, moderated_project, module_factory):
     module = module_factory(project=moderated_project)
     idea = IdeaFactory(module=module)
     comment = CommentFactory(content_object=idea)
@@ -751,3 +756,139 @@ def test_report_count(client, user, moderated_project, module_factory):
     counts = {item["type"]: item["num_reports"] for item in response.context["items"]}
     assert counts["a4test_ideas.idea"] == 1
     assert counts["a4comments.comment"] == 1
+
+
+@pytest.mark.django_db
+def test_counts_view_renders(client, user, moderated_project):
+    client.login(username=user.username, password="password")
+
+    response = client.get(
+        reverse("a4moderation:counts", kwargs={"project_pk": moderated_project.pk})
+    )
+
+    assert response.status_code == 200
+    assert b"moderation-tabs" in response.content
+
+
+@pytest.mark.django_db
+def test_edit_view_renders_comment_form(
+    client, user, moderated_project, module_factory
+):
+    module = module_factory(project=moderated_project)
+    idea = IdeaFactory(module=module)
+    comment = CommentFactory(content_object=idea)
+    client.login(username=user.username, password="password")
+
+    response = client.get(
+        reverse(
+            "a4moderation:item-edit",
+            kwargs={
+                "project_pk": moderated_project.pk,
+                "item_type": "a4comments.comment",
+                "pk": comment.pk,
+            },
+        ),
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 200
+    assert response.context["edit_mode"] is True
+    assert b'name="comment"' in response.content
+    assert b'type="submit"' in response.content
+
+
+@pytest.mark.django_db
+def test_edit_view_renders_item_feedback_form(
+    client, user, moderated_project, module_factory
+):
+    module = module_factory(project=moderated_project)
+    idea = IdeaFactory(module=module)
+    client.login(username=user.username, password="password")
+
+    response = client.get(
+        reverse(
+            "a4moderation:item-edit",
+            kwargs={
+                "project_pk": moderated_project.pk,
+                "item_type": "a4test_ideas.idea",
+                "pk": idea.pk,
+            },
+        ),
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 200
+    assert response.context["edit_mode"] is True
+    assert b'name="moderator_status"' in response.content
+
+
+@pytest.mark.django_db
+def test_mark_read_only_changes_flag(client, user, moderated_project, module_factory):
+    module = module_factory(project=moderated_project)
+    idea = IdeaFactory(module=module)
+    comment = CommentFactory(content_object=idea, comment="Keep this text")
+    previous_last_discussed = comment.created - timedelta(days=1)
+    idea.last_discussed = previous_last_discussed
+    idea.save(ignore_modified=True, update_fields=["last_discussed"])
+    client.login(username=user.username, password="password")
+
+    url = reverse(
+        "a4moderation:item-read",
+        kwargs={
+            "project_pk": moderated_project.pk,
+            "item_type": "a4comments.comment",
+            "pk": comment.pk,
+        },
+    )
+    response = client.post(url, {"read": "1"}, HTTP_HX_REQUEST="true")
+
+    comment.refresh_from_db()
+    idea.refresh_from_db()
+    assert response.status_code == 200
+    assert comment.is_reviewed is True
+    assert comment.comment == "Keep this text"
+    assert idea.last_discussed == previous_last_discussed
+
+
+@pytest.mark.django_db
+def test_feedback_form_preserves_linebreaks():
+    idea = IdeaFactory()
+    feedback = ModeratorFeedbackFactory(feedback_text="<p>First<br>Second</p>")
+    idea.moderator_feedback_text = feedback
+
+    form = ModerationItemFeedbackForm(item=idea)
+
+    assert form.initial["feedback_text"] == "First\nSecond"
+
+
+def test_comment_edit_form_uses_model_max_length():
+    form = ModerationCommentEditForm(item=Comment())
+
+    assert (
+        form.fields["comment"].max_length
+        == Comment._meta.get_field("comment").max_length
+    )
+
+
+@pytest.mark.django_db
+def test_project_view_batches_comment_targets(
+    client, user, moderated_project, module_factory
+):
+    module = module_factory(project=moderated_project)
+    idea = IdeaFactory(module=module)
+    CommentFactory(content_object=idea)
+    client.login(username=user.username, password="password")
+    url = reverse("a4moderation:project", kwargs={"project_pk": moderated_project.pk})
+    client.get(url, {"state": "all"})
+
+    with CaptureQueriesContext(connection) as one_comment:
+        client.get(url, {"state": "all"})
+
+    for _ in range(4):
+        idea = IdeaFactory(module=module)
+        CommentFactory(content_object=idea)
+
+    with CaptureQueriesContext(connection) as five_comments:
+        client.get(url, {"state": "all"})
+
+    assert len(five_comments) <= len(one_comment) + 3

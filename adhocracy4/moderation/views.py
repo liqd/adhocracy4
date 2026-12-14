@@ -16,6 +16,7 @@ from django.utils.translation import gettext as _
 from django.views import View
 from django.views import generic
 
+from adhocracy4.comments.signals import comment_removed
 from adhocracy4.projects.models import Project
 from adhocracy4.reports.models import Report
 from adhocracy4.rules import mixins as rules_mixins
@@ -95,6 +96,7 @@ class ModerationProjectMixin(LoginRequiredMixin):
         ordering = request.POST.get(
             "ordering", request.GET.get("ordering", utils.ORDERING_NEWEST)
         )
+        page = request.POST.get("page", request.GET.get("page"))
         return render(
             request,
             "a4moderation/includes/moderation_item.html",
@@ -104,6 +106,7 @@ class ModerationProjectMixin(LoginRequiredMixin):
                 "project": self.project,
                 "content_type": content_type,
                 "ordering": ordering,
+                "page": page,
             },
         )
 
@@ -217,6 +220,7 @@ class ModerationProjectView(
                 "ordering": ordering,
                 "page_obj": page_obj,
                 "is_paginated": page_obj.has_other_pages(),
+                "page": page_obj.number,
                 "is_htmx": self.request.headers.get("HX-Request") == "true",
                 "counts": counts,
                 "oob_tabs": self.request.headers.get("HX-Request") == "true",
@@ -245,8 +249,8 @@ class ModerationItemMarkReadView(
             self.project, kwargs["item_type"], kwargs["pk"]
         )
         is_read = request.POST.get("read", "1") != "0"
+        type(item).objects.filter(pk=item.pk).update(is_reviewed=is_read)
         item.is_reviewed = is_read
-        item.save(ignore_modified=True, update_fields=["is_reviewed"])
 
         message = _("Marked as read") if is_read else _("Marked as unread")
         state = get_moderation_state(request)
@@ -262,6 +266,7 @@ class ModerationItemMarkReadView(
                             "content_type", utils.CONTENT_TYPE_ALL
                         ),
                         "ordering": request.POST.get("ordering", utils.ORDERING_NEWEST),
+                        "page": request.POST.get("page", request.GET.get("page")),
                         "project": self.project,
                     },
                 )
@@ -314,6 +319,7 @@ class ModerationItemFeedbackView(
                 "ordering",
                 self.request.GET.get("ordering", utils.ORDERING_NEWEST),
             ),
+            "page": self.request.POST.get("page", self.request.GET.get("page")),
         }
 
     def _render_form(self, request, item, form, state, is_htmx):
@@ -368,6 +374,9 @@ class ModerationItemFeedbackView(
                         "ordering": self.request.POST.get(
                             "ordering", utils.ORDERING_NEWEST
                         ),
+                        "page": self.request.POST.get(
+                            "page", self.request.GET.get("page")
+                        ),
                     },
                 )
             response["HX-Retarget"] = "#{}".format(item_id)
@@ -397,13 +406,14 @@ class ModerationItemResolveView(
             self.project, kwargs["item_type"], kwargs["pk"]
         )
         resolved = request.POST.get("resolved", "1") != "0"
-        item.is_resolved = resolved
-        item.resolved_at = timezone.now() if resolved else None
-        item.is_reviewed = resolved
-        item.save(
-            ignore_modified=True,
-            update_fields=["is_resolved", "resolved_at", "is_reviewed"],
-        )
+        updates = {
+            "is_resolved": resolved,
+            "resolved_at": timezone.now() if resolved else None,
+            "is_reviewed": resolved,
+        }
+        type(item).objects.filter(pk=item.pk).update(**updates)
+        for field, value in updates.items():
+            setattr(item, field, value)
         state = get_moderation_state(request)
         if request.headers.get("HX-Request") == "true" and not is_item_visible(
             state, item
@@ -441,8 +451,14 @@ class ModerationItemDeleteView(
         if utils.is_comment_item(item):
             item.is_censored = True
             item.is_reviewed = True
-            item.save()
-            response = self.render_item(request, item)
+            item.save(
+                ignore_modified=True,
+                update_fields=["is_censored", "is_reviewed"],
+            )
+            comment_removed.send(sender=type(item), instance=item)
+            if not request.headers.get("HX-Request"):
+                return redirect(self.project_redirect_url(request))
+            response = HttpResponse(status=200)
         else:
             content_type = ContentType.objects.get_for_model(item)
             Report.objects.filter(content_type=content_type, object_pk=item.pk).delete()
@@ -475,7 +491,7 @@ class ModerationItemEditView(
 
     def _get_form(self, item, data=None):
         if self._is_feedback(data):
-            if not utils.supports_feedback(item):
+            if not utils.is_comment_item(item) or not utils.supports_feedback(item):
                 raise Http404
             return forms.ModerationCommentFeedbackForm(data=data, item=item)
         if utils.is_comment_item(item):
@@ -500,6 +516,7 @@ class ModerationItemEditView(
                 "project": self.project,
                 "content_type": request.GET.get("content_type", utils.CONTENT_TYPE_ALL),
                 "ordering": request.GET.get("ordering", utils.ORDERING_NEWEST),
+                "page": request.GET.get("page"),
             },
         )
 
@@ -542,6 +559,7 @@ class ModerationItemEditView(
                     "content_type", utils.CONTENT_TYPE_ALL
                 ),
                 "ordering": request.POST.get("ordering", utils.ORDERING_NEWEST),
+                "page": request.POST.get("page", request.GET.get("page")),
             },
         )
 

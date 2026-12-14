@@ -34,6 +34,7 @@
             <select class="form-select" id="moderation-state" name="state">
                 <option value="unread"{% if state == "unread" %} selected{% endif %}>{% translate "Unread" %}</option>
                 <option value="all"{% if state == "all" %} selected{% endif %}>{% translate "View all" %}</option>
+                <option value="resolved"{% if state == "resolved" %} selected{% endif %}>{% translate "Resolved" %}</option>
                 <option value="read"{% if state == "read" %} selected{% endif %}>{% translate "Read" %}</option>
             </select>
         </div>

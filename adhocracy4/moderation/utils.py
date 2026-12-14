@@ -4,6 +4,7 @@ from collections import defaultdict
 from django.apps import apps
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import FieldDoesNotExist
 from django.db.models import CharField
 from django.db.models import Count
 from django.db.models import Max
@@ -59,14 +60,32 @@ def get_moderated_projects(user):
 
     query = Q(moderators=user) | Q(group__in=user.groups.all())
 
+    # Discovery must match is_context_initiator/has_initiator. The default
+    # organisation implementation exposes organisation_set; swapped models may
+    # expose `organisations` instead. If neither exists, fall back to the same
+    # has_initiator check as the access rule (slower, but keeps discovery and
+    # access in sync).
     initiator_organisations = getattr(user, "organisation_set", None)
+    if initiator_organisations is None:
+        initiator_organisations = getattr(user, "organisations", None)
     if initiator_organisations is not None:
-        query |= Q(organisation__in=initiator_organisations.all())
+        if hasattr(initiator_organisations, "all"):
+            initiator_organisations = initiator_organisations.all()
+        query |= Q(organisation__in=initiator_organisations)
     elif user.is_staff:
         # The default organisation implementation treats staff as initiators.
         return Project.objects.select_related(
             "organisation", "administrative_district"
         ).order_by("name")
+    else:
+        organisation_model = apps.get_model(settings.A4_ORGANISATIONS_MODEL)
+        organisation_ids = [
+            organisation.pk
+            for organisation in organisation_model.objects.all()
+            if organisation.has_initiator(user)
+        ]
+        if organisation_ids:
+            query |= Q(organisation_id__in=organisation_ids)
 
     return (
         Project.objects.filter(query)
@@ -191,6 +210,48 @@ def _related_fields(model):
     return related
 
 
+def _prime_content_object_caches(comments):
+    """Batch-load generic content objects used by comment links and parents."""
+    comments = list(comments)
+    if not comments:
+        return
+
+    targets = defaultdict(set)
+    for comment in comments:
+        if comment.content_type_id and comment.object_pk:
+            targets[comment.content_type_id].add(comment.object_pk)
+
+    parent_comments = []
+    for content_type_id, pks in targets.items():
+        content_type = ContentType.objects.get_for_id(content_type_id)
+        model = content_type.model_class()
+        if model is None:
+            continue
+        objects = model.objects.filter(pk__in=pks)
+        if issubclass(model, Comment):
+            objects = objects.select_related("creator")
+        else:
+            try:
+                model._meta.get_field("module")
+            except FieldDoesNotExist:
+                pass
+            else:
+                objects = objects.select_related("module__project")
+        objects_by_pk = {obj.pk: obj for obj in objects}
+        for comment in comments:
+            if comment.content_type_id != content_type_id:
+                continue
+            target = objects_by_pk.get(comment.object_pk)
+            if target is None:
+                continue
+            comment._state.fields_cache["content_object"] = target
+            if isinstance(target, Comment):
+                parent_comments.append(target)
+
+    if parent_comments:
+        _prime_content_object_caches(parent_comments)
+
+
 def resolve_moderation_items(rows):
     """Load the objects referenced by moderation rows in bulk."""
     rows = list(rows)
@@ -203,9 +264,12 @@ def resolve_moderation_items(rows):
     if pks_by_type.get(comment_label):
         comments = Comment.objects.filter(pk__in=pks_by_type[comment_label])
         related = ["creator", "content_type"]
-        comments = comments.select_related(*related).prefetch_related(
-            "child_comments__creator"
+        comments = list(
+            comments.select_related(*related).prefetch_related(
+                "child_comments__creator"
+            )
         )
+        _prime_content_object_caches(comments)
         for comment in comments:
             objects[(comment_label, comment.pk)] = comment
 
@@ -329,6 +393,9 @@ def build_moderation_item(item):
         else image_height
     )
 
+    moderator_status = getattr(item, "moderator_status", None)
+    status_value = "" if moderator_status is None else str(moderator_status).lower()
+
     return {
         "pk": item.pk,
         "key": "{}-{}".format(item._meta.label_lower.replace(".", "_"), item.pk),
@@ -347,7 +414,7 @@ def build_moderation_item(item):
         "image_thumb_width": image_thumb_width,
         "image_thumb_height": image_thumb_height,
         "status": status,
-        "status_value": (getattr(item, "moderator_status", "") or "").lower(),
+        "status_value": status_value,
         "is_comment": is_comment,
         "is_reply": is_reply,
         "parent": parent,

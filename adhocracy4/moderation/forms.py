@@ -1,3 +1,4 @@
+import re
 from html import unescape
 
 from django import forms
@@ -71,9 +72,15 @@ class ModerationItemFeedbackForm(forms.Form):
         feedback = self.item.moderator_feedback_text
         if feedback is None:
             return ""
-        return unescape(strip_tags(feedback.feedback_text or ""))
+        text = feedback.feedback_text or ""
+        text = re.sub(r"(?i)<br\s*/?>", "\n", text)
+        text = re.sub(r"(?i)</p>\s*<p>", "\n\n", text)
+        text = re.sub(r"(?i)</?p[^>]*>", "", text)
+        return unescape(strip_tags(text))
 
     def save(self, user):
+        update_fields = {"is_reviewed"}
+
         if "moderator_status" in self.fields:
             status_field = self.item._meta.get_field("moderator_status")
             status = self.cleaned_data["moderator_status"] or (
@@ -81,6 +88,7 @@ class ModerationItemFeedbackForm(forms.Form):
             )
             if (status or "") != self._initial_status:
                 self.item.moderator_status = status
+                update_fields.add("moderator_status")
                 self.changed = True
 
         if "feedback_text" in self.fields:
@@ -92,17 +100,18 @@ class ModerationItemFeedbackForm(forms.Form):
                 feedback.feedback_text = linebreaks(text) if text else ""
                 feedback.save()
                 self.item.moderator_feedback_text = feedback
+                update_fields.add("moderator_feedback_text")
                 self.changed = True
 
         self.item.is_reviewed = True
-        self.item.save()
+        self.item.save(ignore_modified=True, update_fields=update_fields)
         return self.item
 
 
 class ModerationCommentEditForm(forms.Form):
     comment = forms.CharField(
         label=_("Comment"),
-        max_length=1000,
+        max_length=Comment._meta.get_field("comment").max_length,
         widget=forms.Textarea(attrs={"rows": 4}),
     )
 
@@ -114,7 +123,7 @@ class ModerationCommentEditForm(forms.Form):
     def save(self, user=None):
         self.item.comment = self.cleaned_data["comment"]
         self.item.is_reviewed = True
-        self.item.save()
+        self.item.save(update_fields=["comment", "is_reviewed"])
         return self.item
 
 
@@ -150,6 +159,6 @@ class ModerationCommentFeedbackForm(forms.Form):
         )
         comment.save()
         self.item.is_reviewed = True
-        self.item.save()
+        Comment.objects.filter(pk=self.item.pk).update(is_reviewed=True)
         self.changed = True
         return comment
