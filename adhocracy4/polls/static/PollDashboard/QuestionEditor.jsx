@@ -26,7 +26,14 @@ const TRANSLATED = {
   addOpenAnswer: django.gettext('Open answer'),
   addExplanation: django.gettext('Explanation'),
   explanation: django.gettext('Explanation'),
-  likertScalePoint: django.gettext('Scale point %(number)s'),
+  likertScalePoint: django.gettext('Item %(number)s'),
+  likertScalePointStrongestOpposition: django.gettext(
+    'Item %(number)s - strongest opposition'
+  ),
+  likertScalePointNeutral: django.gettext('Item %(number)s - Neutral'),
+  likertScalePointHighestSupport: django.gettext(
+    'Item %(number)s - highest level of support'
+  ),
   addNoAnswer: django.gettext('Add "No answer" option'),
   noAnswer: django.gettext('No answer'),
   preview: django.gettext('Preview'),
@@ -196,6 +203,18 @@ export const QuestionEditor = (props) => {
     )
   }
 
+  const getLikertScalePointLabel = (number) => {
+    let label = TRANSLATED.likertScalePoint
+    if (number === 1) {
+      label = TRANSLATED.likertScalePointStrongestOpposition
+    } else if (number === 3) {
+      label = TRANSLATED.likertScalePointNeutral
+    } else if (number === 5) {
+      label = TRANSLATED.likertScalePointHighestSupport
+    }
+    return django.interpolate(label, { number }, true)
+  }
+
   const renderLikertEditor = () => (
     <div className="poll-management__answers poll-management__likert">
       <h4 className="poll-management__answers-title">{TRANSLATED.answer}</h4>
@@ -205,11 +224,7 @@ export const QuestionEditor = (props) => {
         return (
           <div key={choice.key} className="poll-management__choice form-group">
             <label htmlFor={'id_choices-' + choice.key + '-name'}>
-              {django.interpolate(
-                TRANSLATED.likertScalePoint,
-                { number: scaleIndex + 1 },
-                true
-              )}
+              {getLikertScalePointLabel(scaleIndex + 1)}
               <span
                 role="presentation"
                 title={TRANSLATED.required}

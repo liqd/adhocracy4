@@ -500,7 +500,7 @@ describe('PollManagement', () => {
         .getAllByRole('button', { name: 'Likert scale' })
         .find((button) => button.classList.contains('poll-management__answer-type-btn'))
     ).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getAllByText('Scale point %(number)s')).toHaveLength(5)
+    expect(screen.getAllByText(/^Item %\(number\)s/)).toHaveLength(5)
 
     fireEvent.change(screen.getByRole('textbox', { name: /Question/ }), {
       target: { value: 'Likert question' }
@@ -559,7 +559,7 @@ describe('PollManagement', () => {
     ).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Change answer type' }))
-    expect(screen.getAllByText('Scale point %(number)s')).toHaveLength(5)
+    expect(screen.getAllByText(/^Item %\(number\)s/)).toHaveLength(5)
   })
 
   it('does not offer the Likert option when the feature is disabled', async () => {
@@ -758,7 +758,7 @@ describe('PollManagement', () => {
         'This question already has answers. Changing the type will delete them.'
       )
     ).not.toBeInTheDocument()
-    expect(screen.getAllByText('Scale point %(number)s')).toHaveLength(5)
+    expect(screen.getAllByText(/^Item %\(number\)s/)).toHaveLength(5)
     expect(
       document.querySelector('.poll-management__list-item .poll-management__item')
     ).not.toHaveClass('poll-management__item--error')
