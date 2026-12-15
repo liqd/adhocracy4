@@ -143,6 +143,11 @@ describe('QuestionEditor', () => {
     expect(screen.queryByText('Answer option')).not.toBeInTheDocument()
     expect(screen.getByText('Add "No answer" option')).toBeInTheDocument()
     expect(screen.getByText('Preview')).toBeInTheDocument()
+    expect(
+      Array.from(container.querySelectorAll('.poll-management__likert-number')).map(
+        (element) => element.textContent
+      )
+    ).toEqual(['1', '2', '3', '4', '5'])
     expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(5)
   })
 
