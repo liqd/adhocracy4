@@ -155,6 +155,10 @@ describe('QuestionEditor', () => {
         (element) => element.textContent
       )
     ).toEqual(['1', '2', '3', '4', '5'])
+    const clearButtons = screen.getAllByRole('button', { name: 'Clear text' })
+    expect(clearButtons).toHaveLength(5)
+    fireEvent.click(clearButtons[0])
+    expect(defaults.onChoiceLabelChange).toHaveBeenLastCalledWith(0, '')
     expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(5)
   })
 
