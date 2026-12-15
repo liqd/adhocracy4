@@ -254,18 +254,16 @@ export const QuestionEditor = (props) => {
                 aria-invalid={choiceErrors.label ? 'true' : 'false'}
                 required
               />
-              <span className="input-group__after">
-                <button
-                  type="button"
-                  className="btn poll-management__choice-delete poll-management__likert-clear"
-                  onClick={() => props.onChoiceLabelChange(actualIndex, '')}
-                  disabled={!choice.label}
-                  title={TRANSLATED.clearText}
-                  aria-label={TRANSLATED.clearText}
-                >
-                  <i className="fa fa-times" aria-hidden="true" />
-                </button>
-              </span>
+              <button
+                type="button"
+                className="poll-management__likert-clear"
+                onClick={() => props.onChoiceLabelChange(actualIndex, '')}
+                disabled={!choice.label}
+                title={TRANSLATED.clearText}
+                aria-label={TRANSLATED.clearText}
+              >
+                <i className="fa fa-times" aria-hidden="true" />
+              </button>
             </div>
             <FormFieldError
               id={'id_error-choice-' + choice.key}
