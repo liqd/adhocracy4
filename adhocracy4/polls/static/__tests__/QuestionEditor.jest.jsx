@@ -136,10 +136,17 @@ describe('QuestionEditor', () => {
       'aria-pressed',
       'true'
     )
-    expect(screen.getByText('Scale point 1')).toBeInTheDocument()
-    expect(screen.getByText('Scale point 5')).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: /Scale point 1/ })).toBeRequired()
-    expect(screen.getByRole('textbox', { name: /Scale point 5/ })).toBeRequired()
+    expect(screen.getByText('Item 1 - strongest opposition')).toBeInTheDocument()
+    expect(screen.getByText('Item 2')).toBeInTheDocument()
+    expect(screen.getByText('Item 3 - Neutral')).toBeInTheDocument()
+    expect(screen.getByText('Item 4')).toBeInTheDocument()
+    expect(screen.getByText('Item 5 - highest level of support')).toBeInTheDocument()
+    expect(
+      screen.getByRole('textbox', { name: /Item 1 - strongest opposition/ })
+    ).toBeRequired()
+    expect(
+      screen.getByRole('textbox', { name: /Item 5 - highest level of support/ })
+    ).toBeRequired()
     expect(screen.queryByText('Answer option')).not.toBeInTheDocument()
     expect(screen.getByText('Add "No answer" option')).toBeInTheDocument()
     expect(screen.getByText('Preview')).toBeInTheDocument()
