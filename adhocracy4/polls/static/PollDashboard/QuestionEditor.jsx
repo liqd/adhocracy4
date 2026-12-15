@@ -221,16 +221,24 @@ export const QuestionEditor = (props) => {
                 <span className="editpoll__help-text"> Id: A{choice.id}</span>
               )}
             </label>
-            <input
-              id={'id_choices-' + choice.key + '-name'}
-              name={'choices-' + choice.key + '-name'}
-              type="text"
-              className="input-group__input"
-              value={choice.label}
-              onChange={(e) => props.onChoiceLabelChange(actualIndex, e.target.value)}
-              aria-invalid={choiceErrors.label ? 'true' : 'false'}
-              required
-            />
+            <div className="input-group">
+              <span
+                className="input-group__before poll-management__likert-number"
+                aria-hidden="true"
+              >
+                {scaleIndex + 1}
+              </span>
+              <input
+                id={'id_choices-' + choice.key + '-name'}
+                name={'choices-' + choice.key + '-name'}
+                type="text"
+                className="input-group__input"
+                value={choice.label}
+                onChange={(e) => props.onChoiceLabelChange(actualIndex, e.target.value)}
+                aria-invalid={choiceErrors.label ? 'true' : 'false'}
+                required
+              />
+            </div>
             <FormFieldError
               id={'id_error-choice-' + choice.key}
               error={choiceErrors}
