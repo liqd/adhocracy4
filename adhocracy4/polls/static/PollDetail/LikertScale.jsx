@@ -19,7 +19,7 @@ export const LikertScale = ({
   const scaleChoices = choices.filter((choice) => !choice.is_likert_no_answer)
   const noAnswerChoice = choices.find((choice) => choice.is_likert_no_answer)
 
-  const renderOption = (choice, extraClass = '') => {
+  const renderOption = (choice, extraClass = '', number = null) => {
     const choiceKey = choice.key != null ? choice.key : choice.id
     const id = 'id_likert-' + choiceKey
     return (
@@ -37,10 +37,16 @@ export const LikertScale = ({
           checked={selectedChoiceId === choice.id}
           onChange={() => onSelect && onSelect(choice.id)}
           disabled={disabled}
+          aria-label={choice.label}
           aria-required={required ? 'true' : undefined}
           aria-invalid={errorId ? 'true' : undefined}
           aria-describedby={errorId}
         />
+        {number !== null && (
+          <span className="poll-likert__number" aria-hidden="true">
+            {number}
+          </span>
+        )}
         <span className="poll-likert__label">{choice.label}</span>
       </label>
     )
@@ -53,7 +59,9 @@ export const LikertScale = ({
       )}
 
       <div className="poll-likert__scale">
-        {scaleChoices.map((choice) => renderOption(choice))}
+        {scaleChoices.map((choice, scaleIndex) =>
+          renderOption(choice, '', scaleIndex + 1)
+        )}
       </div>
 
       {noAnswerChoice && (

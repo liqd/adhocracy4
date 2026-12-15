@@ -55,6 +55,14 @@ describe('PollLikert', () => {
     scaleLabels.forEach((label) => {
       expect(screen.getByLabelText(label)).toBeInTheDocument()
     })
+    expect(
+      Array.from(container.querySelectorAll('.poll-likert__number')).map(
+        (element) => element.textContent
+      )
+    ).toEqual(['1', '2', '3', '4', '5'])
+    expect(
+      container.querySelector('.poll-likert__option--no-answer .poll-likert__number')
+    ).not.toBeInTheDocument()
   })
 
   it('shows the no answer option separately from the scale', () => {
