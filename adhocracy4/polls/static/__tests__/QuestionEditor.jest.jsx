@@ -136,17 +136,20 @@ describe('QuestionEditor', () => {
       'aria-pressed',
       'true'
     )
-    expect(screen.getByText('Item 1 - strongest opposition')).toBeInTheDocument()
+    expect(screen.getByText('Item 1 · strongest opposition')).toBeInTheDocument()
     expect(screen.getByText('Item 2')).toBeInTheDocument()
-    expect(screen.getByText('Item 3 - Neutral')).toBeInTheDocument()
+    expect(screen.getByText('Item 3 · Neutral')).toBeInTheDocument()
     expect(screen.getByText('Item 4')).toBeInTheDocument()
-    expect(screen.getByText('Item 5 - highest level of support')).toBeInTheDocument()
+    expect(screen.getByText('Item 5 · highest level of support')).toBeInTheDocument()
     expect(
-      screen.getByRole('textbox', { name: /Item 1 - strongest opposition/ })
+      screen.getByRole('textbox', { name: /Item 1 · strongest opposition/ })
     ).toBeRequired()
     expect(
-      screen.getByRole('textbox', { name: /Item 5 - highest level of support/ })
+      screen.getByRole('textbox', { name: /Item 5 · highest level of support/ })
     ).toBeRequired()
+    expect(
+      screen.getByText('Add "No answer" option').closest('.poll-management__buttons')
+    ).toHaveTextContent('Explanation')
     expect(screen.queryByText('Answer option')).not.toBeInTheDocument()
     expect(screen.getByText('Add "No answer" option')).toBeInTheDocument()
     expect(screen.getByText('Preview')).toBeInTheDocument()
@@ -244,7 +247,9 @@ describe('QuestionEditor', () => {
     render(<QuestionEditor question={question} {...defaults} />)
     expect(screen.queryByRole('textbox', { name: /Explanation/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getByText('Explanation'))
-    expect(screen.getByRole('textbox', { name: /Explanation/ })).toBeInTheDocument()
+    const explanationInput = screen.getByRole('textbox', { name: /Explanation/ })
+    expect(explanationInput).toBeInTheDocument()
+    expect(explanationInput).toHaveAttribute('type', 'text')
   })
 
   it('shows explanation when the question already has one', () => {
