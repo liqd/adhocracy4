@@ -234,6 +234,25 @@ export const QuestionEditor = (props) => {
     </button>
   )
 
+  const renderConfidentialCheckbox = () => (
+    <div className="form-check poll-management__confidential">
+      <label
+        className="form-check__label"
+        htmlFor={'id_questions-' + question.key + '-is_confidential'}
+      >
+        <input
+          type="checkbox"
+          id={'id_questions-' + question.key + '-is_confidential'}
+          name={'questions-' + question.key + '-is_confidential'}
+          checked={question.is_confidential || false}
+          onChange={(e) => props.onConfidentialChange(e.target.checked)}
+        />
+        &nbsp;
+        {TRANSLATED.confidential}
+      </label>
+    </div>
+  )
+
   const renderLikertEditor = () => (
     <div className="poll-management__answers poll-management__likert">
       <h4 className="poll-management__answers-title">{TRANSLATED.answer}</h4>
@@ -313,6 +332,8 @@ export const QuestionEditor = (props) => {
         </button>
         {renderExplanationToggle()}
       </div>
+
+      {renderConfidentialCheckbox()}
 
       <div className="poll-management__likert-preview">
         <h4 className="poll-management__answers-title">{TRANSLATED.preview}</h4>
@@ -398,22 +419,7 @@ export const QuestionEditor = (props) => {
         />
       )}
 
-      <div className="form-check poll-management__confidential">
-        <label
-          className="form-check__label"
-          htmlFor={'id_questions-' + question.key + '-is_confidential'}
-        >
-          <input
-            type="checkbox"
-            id={'id_questions-' + question.key + '-is_confidential'}
-            name={'questions-' + question.key + '-is_confidential'}
-            checked={question.is_confidential || false}
-            onChange={(e) => props.onConfidentialChange(e.target.checked)}
-          />
-          &nbsp;
-          {TRANSLATED.confidential}
-        </label>
-      </div>
+      {!isLikert && renderConfidentialCheckbox()}
 
       <fieldset className="poll-management__answer-type form-fieldset">
         <legend>{TRANSLATED.answerType}</legend>
