@@ -52,7 +52,7 @@ export const PollChoice = ({
   }
 
   return (
-    <div className="poll poll--question">
+    <div className={'poll poll--question' + (errorId ? ' poll--question--error' : '')}>
       <fieldset aria-describedby={errorId}>
         <legend className="poll__question-legend">
           <span className="poll__question-label">
@@ -96,6 +96,8 @@ export const PollChoice = ({
               disabled={!canVote}
               otherChoiceAnswer={otherChoiceAnswer}
               onOtherChange={handleOtherChange}
+              errors={errors}
+              questionId={question.id}
               required={!!question.is_mandatory}
               errorId={errorId}
               name={question.multiple_choice ? undefined : 'question-' + question.id}

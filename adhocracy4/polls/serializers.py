@@ -3,10 +3,12 @@ import uuid
 
 from django.conf import settings
 from django.core.files.base import ContentFile
+from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
+from adhocracy4.images.services import defer_image_deletion
 from adhocracy4.projects.enums import Access
 from adhocracy4.rules.discovery import NormalUser
 
@@ -304,6 +306,7 @@ class PollSerializer(serializers.ModelSerializer):
     def get_voting_ended(self, poll):
         return poll.module.phase_set.filter(end_date__lt=timezone.now()).exists()
 
+    @transaction.atomic
     def update(self, instance, validated_data):
         from .services import PollUpdateService
 
@@ -320,11 +323,13 @@ class PollSerializer(serializers.ModelSerializer):
         if not questions_data:
             return instance
 
-        if getattr(settings, "A4_POLL_QUESTION_IMAGES", True):
-            service.validate_question_images(questions_data)
-
-        service.delete_removed_questions(questions_data)
-        service.save_questions(questions_data)
-        service.send_component_updated_signal()
+        with defer_image_deletion():
+            service.validate_questions(
+                questions_data,
+                validate_images=getattr(settings, "A4_POLL_QUESTION_IMAGES", True),
+            )
+            service.delete_removed_questions(questions_data)
+            service.save_questions(questions_data)
+            service.send_component_updated_signal()
 
         return instance

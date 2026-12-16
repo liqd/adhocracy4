@@ -5,7 +5,6 @@ import { TermsOfUseCheckbox } from '../../../static/TermsOfUseCheckbox'
 import { PollQuestion } from './PollQuestion'
 import ProgressBar from './ProgressBar'
 import NavigationButtons from './NavigationButtons'
-import { hasValidAnswer } from './utils/pollHelpers'
 
 const QuestionFunnel = ({
   currentQuestion,
@@ -37,6 +36,7 @@ const QuestionFunnel = ({
   const prevAnswerRef = useRef(null)
 
   const [phase, setPhase] = useState('idle')
+  const [submitAttempt, setSubmitAttempt] = useState(0)
   const [direction, setDirection] = useState('forward')
   const [exitingQuestion, setExitingQuestion] = useState(null)
   const [exitingAnswer, setExitingAnswer] = useState(null)
@@ -73,7 +73,7 @@ const QuestionFunnel = ({
       window.cancelAnimationFrame(frame)
       window.clearTimeout(timeout)
     }
-  }, [currentQuestion.id])
+  }, [currentQuestion.id, submitAttempt])
 
   useLayoutEffect(() => {
     if (currentNumber !== prevNumberRef.current) {
@@ -106,11 +106,13 @@ const QuestionFunnel = ({
     return () => window.clearTimeout(timeout)
   }, [phase, handleExitEnd])
 
+  const handleSubmit = () => {
+    setSubmitAttempt((attempt) => attempt + 1)
+    onSubmit()
+  }
+
   const isLastQuestion = currentNumber === totalQuestions
-  const isMandatoryUnanswered = !!currentQuestion.is_mandatory &&
-    !hasValidAnswer(currentQuestion, currentAnswer)
-  const isSubmitDisabled = (isLastQuestion && isMandatoryUnanswered) ||
-    (isLastQuestion && useTermsOfUse && !agreedTermsOfUse && !checkedTermsOfUse) ||
+  const isSubmitDisabled = (isLastQuestion && useTermsOfUse && !agreedTermsOfUse && !checkedTermsOfUse) ||
     (isLastQuestion && showCaptcha && !captcha)
 
   return (
@@ -133,6 +135,7 @@ const QuestionFunnel = ({
               onAnimationEnd={handleExitEnd}
             >
               <PollQuestion
+                key={exitingQuestion.id}
                 question={exitingQuestion}
                 answer={exitingAnswer}
                 allowUnregisteredUsers={allowUnregisteredUsers}
@@ -148,6 +151,7 @@ const QuestionFunnel = ({
               onAnimationEnd={phase === 'entering' ? handleEnterEnd : undefined}
             >
               <PollQuestion
+                key={currentQuestion.id}
                 question={currentQuestion}
                 answer={currentAnswer}
                 allowUnregisteredUsers={allowUnregisteredUsers}
@@ -177,11 +181,10 @@ const QuestionFunnel = ({
         onBack={onBack}
         onSkip={onSkip}
         onNext={onNext}
-        onSubmit={onSubmit}
+        onSubmit={handleSubmit}
         isLoading={isLoading}
         isLastQuestion={isLastQuestion}
         isSubmitDisabled={isSubmitDisabled}
-        isNextDisabled={isMandatoryUnanswered}
         isMandatory={!!currentQuestion.is_mandatory}
         currentIndex={currentNumber - 1}
       />

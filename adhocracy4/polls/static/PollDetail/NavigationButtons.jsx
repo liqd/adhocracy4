@@ -6,7 +6,6 @@ const NavigationButtons = ({
   isLastQuestion,
   isLoading,
   isSubmitDisabled,
-  isNextDisabled = false,
   isMandatory = false,
   onBack,
   onSkip,
@@ -42,7 +41,6 @@ const NavigationButtons = ({
                 type="button"
                 className="btn poll__btn--dark"
                 onClick={onNext}
-                disabled={isNextDisabled}
               >
                 {django.gettext('Next')}
               </button>

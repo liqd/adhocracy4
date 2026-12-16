@@ -2,6 +2,7 @@ import base64
 from io import BytesIO
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.urls import reverse
 from PIL import Image
@@ -430,7 +431,12 @@ def test_question_existing_image_with_alt_text_succeeds(
 
 @pytest.mark.django_db
 def test_replacing_question_image_uses_new_file_name(
-    apiclient, admin, poll_factory, question_factory, choice_factory
+    apiclient,
+    admin,
+    poll_factory,
+    question_factory,
+    choice_factory,
+    django_capture_on_commit_callbacks,
 ):
     poll = poll_factory()
     question = question_factory(poll=poll)
@@ -443,6 +449,7 @@ def test_replacing_question_image_uses_new_file_name(
         ContentFile(base64.b64decode(b64_image.split(";base64,")[1])),
     )
     old_name = question.image.name
+    image_storage = question.image.storage
 
     url = reverse("polls-detail", kwargs={"pk": poll.pk})
     apiclient.force_authenticate(user=admin)
@@ -466,9 +473,52 @@ def test_replacing_question_image_uses_new_file_name(
         ]
     }
 
-    response = apiclient.put(url, data, format="json")
+    with django_capture_on_commit_callbacks(execute=True):
+        response = apiclient.put(url, data, format="json")
     assert response.status_code == status.HTTP_200_OK
     question.refresh_from_db()
     # a new URL is required so browsers do not keep serving the cached old image
     assert question.image.name != old_name
     assert question.image.storage.exists(question.image.name)
+    assert not image_storage.exists(old_name)
+
+
+@pytest.mark.django_db
+def test_failed_poll_update_keeps_removed_question_image(
+    apiclient, admin, poll_factory, question_factory, choice_factory
+):
+    poll = poll_factory()
+    removed_question = question_factory(poll=poll)
+    b64_image = _base64_image()
+    removed_question.image.save(
+        "removed.jpg",
+        ContentFile(base64.b64decode(b64_image.split(";base64,")[1])),
+    )
+    image_name = removed_question.image.name
+    image_storage = removed_question.image.storage
+
+    question = question_factory(poll=poll)
+    choice_factory(question=question)
+
+    url = reverse("polls-detail", kwargs={"pk": poll.pk})
+    apiclient.force_authenticate(user=admin)
+
+    data = {
+        "questions": [
+            {
+                "id": question.id,
+                "label": "Now open",
+                "help_text": "",
+                "multiple_choice": False,
+                "is_open": True,
+                "choices": [],
+                "image_alt_text": "",
+            }
+        ]
+    }
+
+    with pytest.raises(ValidationError):
+        apiclient.put(url, data, format="json")
+
+    assert Question.objects.filter(pk=removed_question.pk).exists()
+    assert image_storage.exists(image_name)

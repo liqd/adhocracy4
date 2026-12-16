@@ -212,13 +212,16 @@ class PollViewSet(
 
     @action(detail=True, methods=["post"], permission_classes=[ViewSetRulesPermission])
     def vote(self, request, pk):
+        if not isinstance(request.data, dict):
+            raise ParseError(_("Please provide your votes."))
         if not self.request.user.is_authenticated:
             self.check_captcha()
         self.check_terms_of_use()
         votes_data = request.data.get("votes")
         if not isinstance(votes_data, dict):
             raise ParseError(_("Please provide your votes."))
-        self.validate_mandatory_questions(votes_data, int(pk))
+        poll = self.get_object()
+        self.validate_mandatory_questions(votes_data, poll.pk)
 
         creator = None
         content_id = None
@@ -230,11 +233,10 @@ class PollViewSet(
         with transaction.atomic():
             for question_id in votes_data:
                 question = self.get_question(question_id)
-                validators.question_belongs_to_poll(question, int(pk))
+                validators.question_belongs_to_poll(question, poll.pk)
                 vote_data = votes_data[question_id]
                 self.save_vote(question, vote_data, creator, content_id)
 
-        poll = self.get_object()
         poll_voted.send(
             sender=self.__class__, poll=poll, creator=creator, content_id=content_id
         )
@@ -394,9 +396,7 @@ class PollViewSet(
             return False
 
         other_choice = question.get_other_option()
-        if not other_choice:
-            return True
-        if votes.exclude(choice=other_choice).exists():
+        if not other_choice or not votes.filter(choice=other_choice).exists():
             return True
         other_answers = votes.filter(choice=other_choice).values_list(
             "other_vote__answer", flat=True
@@ -412,9 +412,7 @@ class PollViewSet(
             return isinstance(open_answer, str) and bool(open_answer.strip())
 
         other_choice_answer = vote_data.get("other_choice_answer")
-        if other_choice_answer is not None and not isinstance(
-            other_choice_answer, str
-        ):
+        if other_choice_answer is not None and not isinstance(other_choice_answer, str):
             return False
 
         choices = vote_data.get("choices")

@@ -159,16 +159,20 @@ describe('QuestionFunnel', () => {
     expect(onAnswerChange).toHaveBeenCalledWith(2, { open_answer: 'My answer' })
   })
 
-  it('disables Next and hides Skip for an unanswered mandatory question', () => {
+  it('hides Skip and keeps Next clickable for an unanswered mandatory question', () => {
+    const onNext = jest.fn()
     render(
       <QuestionFunnel
         {...baseProps}
         currentQuestion={{ ...choiceQuestion, is_mandatory: true }}
         currentAnswer={null}
+        onNext={onNext}
       />
     )
-    expect(screen.getByText('Next')).toBeDisabled()
+    expect(screen.getByText('Next')).not.toBeDisabled()
     expect(screen.queryByText('Skip')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('Next'))
+    expect(onNext).toHaveBeenCalledTimes(1)
   })
 
   it('enables Next once the mandatory question is answered', () => {
@@ -182,7 +186,8 @@ describe('QuestionFunnel', () => {
     expect(screen.getByText('Next')).not.toBeDisabled()
   })
 
-  it('disables Submit All while the last mandatory question is unanswered', () => {
+  it('keeps Submit All clickable for an unanswered mandatory question so validation can show errors', () => {
+    const onSubmit = jest.fn()
     render(
       <QuestionFunnel
         {...baseProps}
@@ -190,8 +195,55 @@ describe('QuestionFunnel', () => {
         currentNumber={3}
         totalQuestions={3}
         currentAnswer={null}
+        onSubmit={onSubmit}
       />
     )
-    expect(screen.getByText('Submit All')).toBeDisabled()
+    expect(screen.getByText('Submit All')).not.toBeDisabled()
+    fireEvent.click(screen.getByText('Submit All'))
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+
+  it('resets open question local state when switching to another open question', () => {
+    const secondOpenQuestion = { ...openQuestion, id: 3, label: 'Second thoughts' }
+    const { rerender } = render(
+      <QuestionFunnel {...baseProps} currentQuestion={openQuestion} />
+    )
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'first answer' } })
+
+    rerender(
+      <QuestionFunnel
+        {...baseProps}
+        currentNumber={2}
+        currentQuestion={secondOpenQuestion}
+      />
+    )
+    expect(screen.getByRole('textbox')).toHaveValue('')
+  })
+
+  it('focuses the current question again after submitting it', () => {
+    const raf = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback()
+      return 0
+    })
+    try {
+      render(
+        <QuestionFunnel
+          {...baseProps}
+          currentQuestion={{ ...choiceQuestion, is_mandatory: true }}
+          currentNumber={3}
+          totalQuestions={3}
+        />
+      )
+      const header = screen.getByText('Question 3 of 3')
+      header.blur()
+      window.scrollTo.mockClear()
+
+      fireEvent.click(screen.getByText('Submit All'))
+
+      expect(header).toHaveFocus()
+      expect(window.scrollTo).toHaveBeenCalled()
+    } finally {
+      raf.mockRestore()
+    }
   })
 })

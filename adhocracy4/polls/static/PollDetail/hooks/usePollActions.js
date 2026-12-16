@@ -162,9 +162,8 @@ export const usePollActions = (state, dispatch, pollId) => {
       if (Object.keys(questionErrors).length > 0) {
         dispatch({ type: ACTIONS.SUBMIT_ERROR, payload: null })
         dispatch({ type: ACTIONS.SET_QUESTION_ERRORS, payload: questionErrors })
-        const firstQuestionId = Number(Object.keys(questionErrors)[0])
         const firstIndex = state.questions.findIndex(
-          (question) => question.id === firstQuestionId
+          (question) => questionErrors[question.id]?.length
         )
         if (firstIndex >= 0) {
           dispatch({ type: ACTIONS.GO_TO_QUESTION, payload: firstIndex })

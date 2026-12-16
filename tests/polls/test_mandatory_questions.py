@@ -1,12 +1,14 @@
 import pytest
 from django.urls import reverse
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 
 from adhocracy4.polls.models import Answer
 from adhocracy4.polls.models import OtherVote
 from adhocracy4.polls.models import Question
 from adhocracy4.polls.models import Vote
 from adhocracy4.polls.phases import VotingPhase
+from adhocracy4.polls.services import PollUpdateService
 from tests.helpers import active_phase
 
 
@@ -463,7 +465,12 @@ def test_vote_without_votes_payload_returns_400(user, apiclient, poll_factory):
 
 @pytest.mark.django_db
 def test_stored_whitespace_open_answer_does_not_count(
-    user, apiclient, poll_factory, question_factory, open_question_factory, choice_factory
+    user,
+    apiclient,
+    poll_factory,
+    question_factory,
+    open_question_factory,
+    choice_factory,
 ):
     poll = poll_factory()
     mandatory_question = open_question_factory(poll=poll, is_mandatory=True)
@@ -492,15 +499,18 @@ def test_stored_whitespace_open_answer_does_not_count(
 
 @pytest.mark.django_db
 def test_stored_open_answer_counts_when_question_is_omitted(
-    user, apiclient, poll_factory, question_factory, open_question_factory, choice_factory
+    user,
+    apiclient,
+    poll_factory,
+    question_factory,
+    open_question_factory,
+    choice_factory,
 ):
     poll = poll_factory()
     mandatory_question = open_question_factory(poll=poll, is_mandatory=True)
     optional_question = question_factory(poll=poll)
     optional_choice = choice_factory(question=optional_question)
-    Answer.objects.create(
-        question=mandatory_question, answer="my answer", creator=user
-    )
+    Answer.objects.create(question=mandatory_question, answer="my answer", creator=user)
 
     apiclient.force_authenticate(user=user)
 
@@ -790,3 +800,149 @@ def test_other_answer_text_is_saved(
     assert response.status_code == status.HTTP_201_CREATED
     other_vote = OtherVote.objects.get(vote__choice=other_choice)
     assert other_vote.answer == "my other answer"
+
+
+@pytest.mark.django_db
+def test_admin_cannot_make_question_without_choices_mandatory_without_images(
+    apiclient, admin, poll_factory, question_factory, choice_factory, settings
+):
+    settings.A4_POLL_QUESTION_IMAGES = False
+    poll = poll_factory()
+    question = question_factory(poll=poll)
+    choice_factory(question=question)
+
+    apiclient.force_authenticate(user=admin)
+    data = {
+        "presentation_mode": "longform",
+        "questions": [
+            {
+                "id": question.pk,
+                "label": question.label,
+                "help_text": "",
+                "multiple_choice": False,
+                "is_open": False,
+                "is_mandatory": True,
+                "choices": [],
+            }
+        ],
+    }
+
+    response = apiclient.put(
+        reverse("polls-detail", kwargs={"pk": poll.pk}), data, format="json"
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    question.refresh_from_db()
+    assert question.is_mandatory is False
+    poll.refresh_from_db()
+    assert poll.presentation_mode == "multistep"
+
+
+@pytest.mark.django_db
+def test_stored_other_answer_without_text_and_other_choice_does_not_count(
+    user, apiclient, poll_factory, question_factory, choice_factory
+):
+    poll = poll_factory()
+    mandatory_question = question_factory(
+        poll=poll, multiple_choice=True, is_mandatory=True
+    )
+    choice = choice_factory(question=mandatory_question)
+    other_choice = choice_factory(question=mandatory_question, is_other_choice=True)
+    Vote.objects.create(choice=choice, creator=user)
+    other_vote = Vote.objects.create(choice=other_choice, creator=user)
+    OtherVote.objects.create(vote=other_vote, answer="   ")
+
+    optional_question = question_factory(poll=poll)
+    optional_choice = choice_factory(question=optional_question)
+
+    apiclient.force_authenticate(user=user)
+
+    data = {
+        "votes": {
+            optional_question.pk: {
+                "choices": [optional_choice.pk],
+                "other_choice_answer": "",
+                "open_answer": "",
+            }
+        }
+    }
+
+    with active_phase(poll.module, VotingPhase):
+        response = apiclient.post(vote_url(poll), data, format="json")
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert str(mandatory_question.pk) in response.data
+
+
+@pytest.mark.django_db
+def test_vote_with_non_object_request_body_returns_400(user, apiclient, poll_factory):
+    poll = poll_factory()
+    apiclient.force_authenticate(user=user)
+
+    with active_phase(poll.module, VotingPhase):
+        response = apiclient.post(vote_url(poll), ["invalid"], format="json")
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+
+@pytest.mark.django_db
+def test_validate_questions_rejects_mandatory_without_choices_for_existing_open_question(
+    poll_factory, open_question_factory
+):
+    poll = poll_factory()
+    question = open_question_factory(poll=poll)
+    service = PollUpdateService(poll, None)
+
+    with pytest.raises(ValidationError):
+        service.validate_questions(
+            [
+                {
+                    "id": question.pk,
+                    "is_open": False,
+                    "is_mandatory": True,
+                }
+            ],
+            validate_images=False,
+        )
+
+
+@pytest.mark.django_db
+def test_validate_questions_accepts_existing_choice_question_without_choices_payload(
+    poll_factory, question_factory, choice_factory
+):
+    poll = poll_factory()
+    question = question_factory(poll=poll)
+    choice_factory(question=question)
+    choice_factory(question=question)
+    service = PollUpdateService(poll, None)
+
+    service.validate_questions(
+        [
+            {
+                "id": question.pk,
+                "is_open": False,
+                "is_mandatory": True,
+            }
+        ],
+        validate_images=False,
+    )
+
+
+@pytest.mark.django_db
+def test_saving_question_does_not_overwrite_image(
+    monkeypatch, poll_factory, question_factory, settings
+):
+    settings.A4_POLL_QUESTION_IMAGES = False
+    poll = poll_factory()
+    question = question_factory(poll=poll)
+    service = PollUpdateService(poll, None)
+    original_full_clean = Question.full_clean
+
+    def replace_image(instance, *args, **kwargs):
+        Question.objects.filter(pk=instance.pk).update(image="concurrent.jpg")
+        return original_full_clean(instance, *args, **kwargs)
+
+    monkeypatch.setattr(Question, "full_clean", replace_image)
+    service.save_questions([{"id": question.pk, "label": "Updated"}])
+
+    assert Question.objects.get(pk=question.pk).image.name == "concurrent.jpg"

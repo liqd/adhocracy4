@@ -47,6 +47,10 @@ const PollQuestions = ({
     [currentQuestion, state.userAnswers]
   )
 
+  const hasMandatoryQuestions = state.questions.some(
+    (question) => question.is_mandatory
+  )
+
   const showCaptcha = captchaEnabled &&
     state.allowUnregisteredUsers &&
     !state.isAuthenticated
@@ -166,6 +170,9 @@ const PollQuestions = ({
         return (
           <div className="pollquestionlist-container">
             <form onSubmit={(e) => e.preventDefault()}>
+              {hasMandatoryQuestions && (
+                <p className="poll__mandatory-hint">{django.gettext('* Mandatory question')}</p>
+              )}
               {state.presentationMode === 'longform'
                 ? (
                   <PollLongform
