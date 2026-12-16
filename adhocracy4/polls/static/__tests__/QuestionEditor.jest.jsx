@@ -155,10 +155,10 @@ describe('QuestionEditor', () => {
       screen.getByRole('textbox', { name: /Item 5 · highest level of support/ })
     ).toBeRequired()
     expect(
-      screen.getByText('Add "No answer" option').closest('.poll-management__buttons')
+      screen.getByRole('button', { name: 'No answer' }).closest('.poll-management__buttons')
     ).toHaveTextContent('Explanation')
     expect(screen.queryByText('Answer option')).not.toBeInTheDocument()
-    expect(screen.getByText('Add "No answer" option')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'No answer' })).toBeInTheDocument()
     expect(screen.getByText('Preview')).toBeInTheDocument()
     expect(
       Array.from(container.querySelectorAll('.poll-management__likert-number')).map(

@@ -34,7 +34,6 @@ const TRANSLATED = {
   likertScalePointHighestSupport: django.gettext(
     'Item %(number)s · highest level of support'
   ),
-  addNoAnswer: django.gettext('Add "No answer" option'),
   noAnswer: django.gettext('No answer'),
   clearText: django.gettext('Clear text'),
   preview: django.gettext('Preview'),
@@ -310,7 +309,7 @@ export const QuestionEditor = (props) => {
             aria-hidden="true"
           />
           {' '}
-          {TRANSLATED.addNoAnswer}
+          {TRANSLATED.noAnswer}
         </button>
         {renderExplanationToggle()}
       </div>

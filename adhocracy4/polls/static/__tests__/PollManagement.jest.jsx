@@ -527,8 +527,10 @@ describe('PollManagement', () => {
     fireEvent.click(screen.getAllByText('New question')[0])
     fireEvent.click(screen.getAllByText('Likert scale')[0])
 
-    fireEvent.click(screen.getByText('Add "No answer" option'))
-    expect(screen.getByText('No answer')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'No answer' }))
+    expect(document.querySelector('.poll-management__likert-preview')).toHaveTextContent(
+      'No answer'
+    )
 
     fireEvent.change(screen.getByRole('textbox', { name: /Question/ }), {
       target: { value: 'Likert question' }
@@ -651,8 +653,8 @@ describe('PollManagement', () => {
 
     renderManagement({ likertEnabled: true })
     fireEvent.click(await screen.findByText('Likert question'))
-    fireEvent.click(screen.getByText('Add "No answer" option'))
-    fireEvent.click(screen.getByText('Add "No answer" option'))
+    fireEvent.click(screen.getByRole('button', { name: 'No answer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'No answer' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     const [payload] = api.poll.change.mock.calls[0]
