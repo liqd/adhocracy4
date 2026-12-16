@@ -157,6 +157,11 @@ describe('QuestionEditor', () => {
     expect(
       screen.getByRole('button', { name: 'No answer' }).closest('.poll-management__buttons')
     ).toHaveTextContent('Explanation')
+    expect(
+      container.querySelector(
+        '.poll-management__likert .poll-management__buttons + .poll-management__confidential'
+      )
+    ).toBeInTheDocument()
     expect(screen.queryByText('Answer option')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'No answer' })).toBeInTheDocument()
     expect(screen.getByText('Preview')).toBeInTheDocument()
