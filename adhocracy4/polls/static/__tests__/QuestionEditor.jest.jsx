@@ -65,6 +65,13 @@ describe('QuestionEditor', () => {
     expect(screen.queryByText('Cancel')).not.toBeInTheDocument()
   })
 
+  it('renders the question label as a text input', () => {
+    render(<QuestionEditor question={question} {...defaults} />)
+    const questionInput = screen.getByRole('textbox', { name: /Question/ })
+    expect(questionInput).toHaveAttribute('type', 'text')
+    expect(questionInput).toHaveValue('First question')
+  })
+
   it('disables move up on first and move down on last question', () => {
     const { rerender } = render(<QuestionEditor question={question} {...defaults} index={0} total={2} />)
     expect(screen.getByLabelText('Move question up')).toBeDisabled()
