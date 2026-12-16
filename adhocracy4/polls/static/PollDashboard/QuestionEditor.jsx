@@ -2,7 +2,6 @@ import React, { useState } from 'react'
 import django from 'django'
 
 import FormFieldError from '../../../static/FormFieldError'
-import { LikertScale } from '../PollDetail/LikertScale'
 import QuestionImageUploadButton from './QuestionImageUploadButton'
 import { getQuestionType, QUESTION_TYPES } from './utils'
 
@@ -36,7 +35,6 @@ const TRANSLATED = {
   ),
   noAnswer: django.gettext('No answer'),
   clearText: django.gettext('Clear text'),
-  preview: django.gettext('Preview'),
   typeWarning: django.gettext(
     'Changing the answer type may delete existing answers to this question.'
   ),
@@ -334,19 +332,6 @@ export const QuestionEditor = (props) => {
       </div>
 
       {renderConfidentialCheckbox()}
-
-      <div className="poll-management__likert-preview">
-        <h4 className="poll-management__answers-title">{TRANSLATED.preview}</h4>
-        <div aria-hidden="true">
-          <LikertScale
-            choices={question.choices}
-            selectedChoiceId={null}
-            disabled
-            name={'likert-preview-' + question.key}
-            showHelpText={false}
-          />
-        </div>
-      </div>
     </div>
   )
 
