@@ -28,11 +28,11 @@ const TRANSLATED = {
   explanation: django.gettext('Explanation'),
   likertScalePoint: django.gettext('Item %(number)s'),
   likertScalePointStrongestOpposition: django.gettext(
-    'Item %(number)s - strongest opposition'
+    'Item %(number)s · strongest opposition'
   ),
-  likertScalePointNeutral: django.gettext('Item %(number)s - Neutral'),
+  likertScalePointNeutral: django.gettext('Item %(number)s · Neutral'),
   likertScalePointHighestSupport: django.gettext(
-    'Item %(number)s - highest level of support'
+    'Item %(number)s · highest level of support'
   ),
   addNoAnswer: django.gettext('Add "No answer" option'),
   noAnswer: django.gettext('No answer'),
@@ -216,6 +216,25 @@ export const QuestionEditor = (props) => {
     return django.interpolate(label, { number }, true)
   }
 
+  const renderExplanationToggle = () => (
+    <button
+      type="button"
+      className={
+        'btn poll-management__btn' +
+        (hasHelptext ? ' poll-management__btn--active' : '')
+      }
+      onClick={toggleHelptext}
+      aria-pressed={hasHelptext}
+    >
+      <i
+        className={'fa ' + (hasHelptext ? 'fa-check' : 'fa-plus')}
+        aria-hidden="true"
+      />
+      {' '}
+      {TRANSLATED.addExplanation}
+    </button>
+  )
+
   const renderLikertEditor = () => (
     <div className="poll-management__answers poll-management__likert">
       <h4 className="poll-management__answers-title">{TRANSLATED.answer}</h4>
@@ -293,6 +312,7 @@ export const QuestionEditor = (props) => {
           {' '}
           {TRANSLATED.addNoAnswer}
         </button>
+        {renderExplanationToggle()}
       </div>
 
       <div className="poll-management__likert-preview">
@@ -486,24 +506,11 @@ export const QuestionEditor = (props) => {
 
       {isLikert && renderLikertEditor()}
 
-      <div className="poll-management__buttons">
-        <button
-          type="button"
-          className={
-            'btn poll-management__btn' +
-            (hasHelptext ? ' poll-management__btn--active' : '')
-          }
-          onClick={toggleHelptext}
-          aria-pressed={hasHelptext}
-        >
-          <i
-            className={'fa ' + (hasHelptext ? 'fa-check' : 'fa-plus')}
-            aria-hidden="true"
-          />
-          {' '}
-          {TRANSLATED.addExplanation}
-        </button>
-      </div>
+      {!isLikert && (
+        <div className="poll-management__buttons">
+          {renderExplanationToggle()}
+        </div>
+      )}
 
       {hasHelptext && (
         <div className="form-group poll-management__explanation">
@@ -516,7 +523,8 @@ export const QuestionEditor = (props) => {
             >
               *
             </span>
-            <textarea
+            <input
+              type="text"
               id={'id_helptext-' + question.key + '-name'}
               name={'helptext-' + question.key + '-name'}
               value={question.help_text}
