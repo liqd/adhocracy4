@@ -528,8 +528,9 @@ describe('PollManagement', () => {
     fireEvent.click(screen.getAllByText('Likert scale')[0])
 
     fireEvent.click(screen.getByRole('button', { name: 'No answer' }))
-    expect(document.querySelector('.poll-management__likert-preview')).toHaveTextContent(
-      'No answer'
+    expect(screen.getByRole('button', { name: 'No answer' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
     )
 
     fireEvent.change(screen.getByRole('textbox', { name: /Question/ }), {

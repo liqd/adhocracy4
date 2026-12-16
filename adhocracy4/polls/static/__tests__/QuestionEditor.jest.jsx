@@ -122,7 +122,7 @@ describe('QuestionEditor', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('renders the Likert editor with five labels, no-answer toggle and preview', () => {
+  it('renders the Likert editor with five labels and no-answer toggle', () => {
     const likertQuestion = {
       ...question,
       questionType: 'likert',
@@ -164,7 +164,8 @@ describe('QuestionEditor', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText('Answer option')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'No answer' })).toBeInTheDocument()
-    expect(screen.getByText('Preview')).toBeInTheDocument()
+    expect(screen.queryByText('Preview')).not.toBeInTheDocument()
+    expect(container.querySelector('.poll-management__likert-preview')).not.toBeInTheDocument()
     expect(
       Array.from(container.querySelectorAll('.poll-management__likert-number')).map(
         (element) => element.textContent
@@ -174,7 +175,6 @@ describe('QuestionEditor', () => {
     expect(clearButtons).toHaveLength(5)
     fireEvent.click(clearButtons[0])
     expect(defaults.onChoiceLabelChange).toHaveBeenLastCalledWith(0, '')
-    expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(5)
   })
 
   it('asks for confirmation before a type change that may delete answers', () => {
