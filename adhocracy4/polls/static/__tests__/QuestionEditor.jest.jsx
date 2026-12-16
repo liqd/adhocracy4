@@ -37,8 +37,12 @@ const defaults = {
   onLabelChange: jest.fn(),
   onHelpTextChange: jest.fn(),
   onConfidentialChange: jest.fn(),
-  onMultipleChoiceChange: jest.fn(),
-  onOpenChange: jest.fn(),
+  onTypeChange: jest.fn(),
+  onNoAnswerToggle: jest.fn(),
+  onConfirmTypeChange: jest.fn(),
+  onCancelTypeChange: jest.fn(),
+  likertEnabled: true,
+  pendingTypeChange: null,
   onImageChange: jest.fn(),
   onAltTextChange: jest.fn(),
   onChoiceLabelChange: jest.fn(),
@@ -61,6 +65,13 @@ describe('QuestionEditor', () => {
     expect(screen.queryByText('Cancel')).not.toBeInTheDocument()
   })
 
+  it('renders the question label as a text input', () => {
+    render(<QuestionEditor question={question} {...defaults} />)
+    const questionInput = screen.getByRole('textbox', { name: /Question/ })
+    expect(questionInput).toHaveAttribute('type', 'text')
+    expect(questionInput).toHaveValue('First question')
+  })
+
   it('disables move up on first and move down on last question', () => {
     const { rerender } = render(<QuestionEditor question={question} {...defaults} index={0} total={2} />)
     expect(screen.getByLabelText('Move question up')).toBeDisabled()
@@ -81,25 +92,113 @@ describe('QuestionEditor', () => {
   })
 
   it('changes the answer type via the segmented control', () => {
-    const onMultipleChoiceChange = jest.fn()
-    const onOpenChange = jest.fn()
+    const onTypeChange = jest.fn()
     render(
       <QuestionEditor
         question={question}
         {...defaults}
-        onMultipleChoiceChange={onMultipleChoiceChange}
-        onOpenChange={onOpenChange}
+        onTypeChange={onTypeChange}
       />
     )
     fireEvent.click(screen.getByRole('button', { name: 'Multiple choice' }))
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-    expect(onMultipleChoiceChange).toHaveBeenCalledWith(true)
+    expect(onTypeChange).toHaveBeenLastCalledWith('multiple')
 
     fireEvent.click(screen.getByRole('button', { name: 'Single choice' }))
-    expect(onMultipleChoiceChange).toHaveBeenCalledWith(false)
+    expect(onTypeChange).toHaveBeenLastCalledWith('single')
 
     fireEvent.click(screen.getByRole('button', { name: 'Open Text' }))
-    expect(onOpenChange).toHaveBeenCalledWith(true)
+    expect(onTypeChange).toHaveBeenLastCalledWith('open')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Likert scale' }))
+    expect(onTypeChange).toHaveBeenLastCalledWith('likert')
+  })
+
+  it('hides the Likert option when the feature is disabled', () => {
+    render(
+      <QuestionEditor question={question} {...defaults} likertEnabled={false} />
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Likert scale' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('renders the Likert editor with five labels and no-answer toggle', () => {
+    const likertQuestion = {
+      ...question,
+      questionType: 'likert',
+      is_likert: true,
+      choices: [
+        { id: 10, key: 'c_10', label: 'Strongly disagree', is_likert_no_answer: false },
+        { id: 11, key: 'c_11', label: 'Disagree', is_likert_no_answer: false },
+        { id: 12, key: 'c_12', label: 'Neither agree nor disagree', is_likert_no_answer: false },
+        { id: 13, key: 'c_13', label: 'Agree', is_likert_no_answer: false },
+        { id: 14, key: 'c_14', label: 'Strongly agree', is_likert_no_answer: false }
+      ]
+    }
+    const { container } = render(
+      <QuestionEditor question={likertQuestion} {...defaults} />
+    )
+
+    expect(screen.getByRole('button', { name: 'Likert scale' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    expect(screen.getByText('Item 1 · strongest opposition')).toBeInTheDocument()
+    expect(screen.getByText('Item 2')).toBeInTheDocument()
+    expect(screen.getByText('Item 3 · Neutral')).toBeInTheDocument()
+    expect(screen.getByText('Item 4')).toBeInTheDocument()
+    expect(screen.getByText('Item 5 · highest level of support')).toBeInTheDocument()
+    expect(
+      screen.getByRole('textbox', { name: /Item 1 · strongest opposition/ })
+    ).toBeRequired()
+    expect(
+      screen.getByRole('textbox', { name: /Item 5 · highest level of support/ })
+    ).toBeRequired()
+    expect(
+      screen.getByRole('button', { name: 'No answer' }).closest('.poll-management__buttons')
+    ).toHaveTextContent('Explanation')
+    expect(
+      container.querySelector(
+        '.poll-management__likert .poll-management__buttons + .poll-management__confidential'
+      )
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Answer option')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'No answer' })).toBeInTheDocument()
+    expect(screen.queryByText('Preview')).not.toBeInTheDocument()
+    expect(container.querySelector('.poll-management__likert-preview')).not.toBeInTheDocument()
+    expect(
+      Array.from(container.querySelectorAll('.poll-management__likert-number')).map(
+        (element) => element.textContent
+      )
+    ).toEqual(['1', '2', '3', '4', '5'])
+    const clearButtons = screen.getAllByRole('button', { name: 'Clear text' })
+    expect(clearButtons).toHaveLength(5)
+    fireEvent.click(clearButtons[0])
+    expect(defaults.onChoiceLabelChange).toHaveBeenLastCalledWith(0, '')
+  })
+
+  it('asks for confirmation before a type change that may delete answers', () => {
+    const onConfirmTypeChange = jest.fn()
+    const onCancelTypeChange = jest.fn()
+    render(
+      <QuestionEditor
+        question={question}
+        {...defaults}
+        pendingTypeChange={{ questionKey: question.key, type: 'likert' }}
+        onConfirmTypeChange={onConfirmTypeChange}
+        onCancelTypeChange={onCancelTypeChange}
+      />
+    )
+
+    expect(
+      screen.getByText(
+        'Changing the answer type may delete existing answers to this question.'
+      )
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Change answer type' }))
+    expect(onConfirmTypeChange).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onCancelTypeChange).toHaveBeenCalledTimes(1)
   })
 
   it('adds and toggles answer options for multiple choice', () => {
@@ -160,7 +259,9 @@ describe('QuestionEditor', () => {
     render(<QuestionEditor question={question} {...defaults} />)
     expect(screen.queryByRole('textbox', { name: /Explanation/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getByText('Explanation'))
-    expect(screen.getByRole('textbox', { name: /Explanation/ })).toBeInTheDocument()
+    const explanationInput = screen.getByRole('textbox', { name: /Explanation/ })
+    expect(explanationInput).toBeInTheDocument()
+    expect(explanationInput).toHaveAttribute('type', 'text')
   })
 
   it('shows explanation when the question already has one', () => {
