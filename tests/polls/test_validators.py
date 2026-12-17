@@ -34,6 +34,17 @@ def test_poll_question_image_uses_configured_min_resolution():
         validate_poll_question_image(_encoded_image(100, 97))
 
 
+@override_settings(IMAGE_ALIASES={"questionimage": {"min_resolution": (100, 100)}})
+def test_poll_question_image_uses_content_extension_not_data_uri_type():
+    encoded_image = _encoded_image(100, 100).replace(
+        "data:image/png", "data:text/html", 1
+    )
+    content_file = validate_poll_question_image(encoded_image)
+
+    assert content_file is not None
+    assert content_file.name.endswith(".png")
+
+
 @pytest.mark.django_db
 def test_choice_belongs_to_question(
     admin, apiclient, poll_factory, question_factory, choice_factory

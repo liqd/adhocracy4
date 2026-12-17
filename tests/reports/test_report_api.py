@@ -55,6 +55,39 @@ def test_authenticated_user_can_post_valid_data(user, apiclient, question, admin
 
 
 @pytest.mark.django_db
+def test_report_rejects_missing_object(user, apiclient, question):
+    apiclient.force_authenticate(user=user)
+    url = reverse("reports-list")
+    question_ct = ContentType.objects.get_for_model(question)
+    data = {
+        "content_type": question_ct.pk,
+        "object_pk": 999999,
+        "description": "This does not exist",
+    }
+
+    response = apiclient.post(url, data, format="json")
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+
+@pytest.mark.django_db
+def test_report_rejects_non_reportable_content_type(user, apiclient):
+    apiclient.force_authenticate(user=user)
+    url = reverse("reports-list")
+    user_ct = ContentType.objects.get_for_model(user)
+    data = {
+        "content_type": user_ct.pk,
+        "object_pk": user.pk,
+        "description": "This should not be reportable",
+    }
+
+    response = apiclient.post(url, data, format="json")
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "content_type" in response.data
+
+
+@pytest.mark.django_db
 def test_reported_comment_is_marked_not_reviewed(
     user, apiclient, question, comment_factory
 ):

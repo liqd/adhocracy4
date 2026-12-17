@@ -22,6 +22,9 @@ This project (not yet) adheres to [Semantic Versioning](https://semver.org/spec/
 
 ### Fixed
 
+- security: make moderation fields read-only in comment serializers, scope poll updates to their own poll/questions, derive poll question image extensions from validated content, and reject missing report/follow targets
+- security: hide comments of draft projects from public comment endpoints
+- security: validate project-publish redirect referrers
 - images: let project templates place the Uppy upload trigger themselves, add a fallback preview for dropzones without one, and initialize the default dropzone without an action parent
 - moderation: hide deleted comments and only show moderator feedback for
   comments.

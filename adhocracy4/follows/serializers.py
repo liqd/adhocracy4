@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 
 from adhocracy4.projects import models as project_models
 
@@ -19,7 +20,14 @@ class FollowSerializer(serializers.ModelSerializer):
     def save(self, *args, **kwargs):
         if "project__slug" in kwargs:
             slug = kwargs.pop("project__slug")
-            project = project_models.Project.objects.get(slug=slug)
+            project = project_models.Project.objects.filter(slug=slug).first()
+            if project is None:
+                raise serializers.ValidationError({"project": ["Invalid project."]})
+            request = self.context.get("request")
+            if request and not request.user.has_perm(
+                "a4projects.view_project", project
+            ):
+                raise PermissionDenied
             kwargs["project"] = project
         return super().save(*args, **kwargs)
 

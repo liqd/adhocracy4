@@ -86,6 +86,13 @@ class CommentSerializer(serializers.ModelSerializer):
             "object_pk",
             "comment_content_type",
             "user_info",
+            "project",
+            "is_blocked",
+            "is_censored",
+            "is_removed",
+            "is_reviewed",
+            "is_moderator_marked",
+            "last_discussed",
         )
         exclude = ("creator", "is_resolved", "resolved_at", "is_moderation_feedback")
 

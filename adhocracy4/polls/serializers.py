@@ -1,8 +1,5 @@
-import base64
-import uuid
-
 from django.conf import settings
-from django.core.files.base import ContentFile
+from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -119,13 +116,9 @@ class QuestionSerializer(serializers.ModelSerializer):
         return str(question._meta.get_field("image").help_text)
 
     def _base64_to_image(self, base64_str):
-        if "base64," in base64_str:
-            format, imgstr = base64_str.split(";base64,")
-            ext = format.split("/")[-1]
-        else:
-            imgstr, ext = base64_str, "png"
+        from .validators import validate_poll_question_image
 
-        return ContentFile(base64.b64decode(imgstr), name=f"{uuid.uuid4()}.{ext}")
+        return validate_poll_question_image(base64_str)
 
     def _handle_image(self, validated_data):
         image_base64 = validated_data.pop("image_base64", None)
@@ -312,19 +305,21 @@ class PollSerializer(serializers.ModelSerializer):
             return instance
 
         service = PollUpdateService(instance, request)
-        service.update_allow_unregistered(validated_data)
-        service.update_hide_results(validated_data)
-        service.update_presentation_mode(validated_data)
-
         questions_data = service.parse_questions()
-        if not questions_data:
-            return instance
 
-        if getattr(settings, "A4_POLL_QUESTION_IMAGES", True):
-            service.validate_question_images(questions_data)
+        if questions_data:
+            service.validate_question_ids(questions_data)
+            if getattr(settings, "A4_POLL_QUESTION_IMAGES", True):
+                service.validate_question_images(questions_data)
 
-        service.delete_removed_questions(questions_data)
-        service.save_questions(questions_data)
+        with transaction.atomic():
+            service.update_allow_unregistered(validated_data)
+            service.update_hide_results(validated_data)
+            service.update_presentation_mode(validated_data)
+            if questions_data:
+                service.delete_removed_questions(questions_data)
+                service.save_questions(questions_data)
+
         service.send_component_updated_signal()
 
         return instance

@@ -1,11 +1,9 @@
-import base64
 import json
 import re
 import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.files.base import ContentFile
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
@@ -90,6 +88,40 @@ class PollUpdateService:
 
         return []
 
+    def validate_question_ids(self, questions_data):
+        question_errors = []
+        has_errors = False
+
+        for q_data in questions_data:
+            q_error = {}
+            question_id = q_data.get("id")
+            question = None
+            if question_id:
+                question = self.poll.questions.filter(id=question_id).first()
+                if question is None:
+                    q_error["id"] = [_("Question does not belong to this poll.")]
+
+            choices = q_data.get("choices") or []
+            if any(choice_data.get("id") for choice_data in choices) and (
+                question is None
+            ):
+                q_error["choices"] = [_("Choice does not belong to this question.")]
+            elif question is not None:
+                for choice_data in choices:
+                    choice_id = choice_data.get("id")
+                    if choice_id and not question.choices.filter(id=choice_id).exists():
+                        q_error["choices"] = [
+                            _("Choice does not belong to this question.")
+                        ]
+                        break
+
+            question_errors.append(q_error)
+            if q_error:
+                has_errors = True
+
+        if has_errors:
+            raise serializers.ValidationError({"questions": question_errors})
+
     def validate_question_images(self, questions_data):
         question_errors = []
         has_errors = False
@@ -113,11 +145,9 @@ class PollUpdateService:
                     if not has_image and image_data != "":
                         q_id = q_data.get("id")
                         if q_id:
-                            try:
-                                existing = Question.objects.get(id=q_id)
+                            existing = self.poll.questions.filter(id=q_id).first()
+                            if existing:
                                 has_image = bool(existing.image)
-                            except Question.DoesNotExist:
-                                pass
                     if has_image:
                         q_error["image_alt_text"] = [
                             _(
@@ -151,11 +181,16 @@ class PollUpdateService:
         question_images_enabled = getattr(settings, "A4_POLL_QUESTION_IMAGES", True)
 
         for weight, q_data in enumerate(questions_data):
-            existing_question = (
-                Question.objects.filter(id=q_data.get("id")).first()
-                if q_data.get("id")
-                else None
-            )
+            question_id = q_data.get("id")
+            existing_question = None
+            if question_id:
+                existing_question = self.poll.questions.filter(id=question_id).first()
+                if existing_question is None:
+                    errors = [{} for _ in questions_data]
+                    errors[weight] = {
+                        "id": [_("Question does not belong to this poll.")]
+                    }
+                    raise serializers.ValidationError({"questions": errors})
             defaults = {
                 "poll": self.poll,
                 "label": q_data.get("label", ""),
@@ -173,10 +208,13 @@ class PollUpdateService:
             if question_images_enabled:
                 defaults["image_alt_text"] = q_data.get("image_alt_text", "")
 
-            question, created = Question.objects.update_or_create(
-                id=q_data.get("id"),
-                defaults=defaults,
-            )
+            if existing_question is not None:
+                for field, value in defaults.items():
+                    setattr(existing_question, field, value)
+                existing_question.save()
+                question = existing_question
+            else:
+                question = Question.objects.create(**defaults)
 
             if question_images_enabled:
                 image_data = q_data.get("image") or q_data.get("image_base64")
@@ -213,20 +251,29 @@ class PollUpdateService:
             question_instance.image_alt_text = ""
             question_instance.save()
         elif image_data and "base64," in image_data:
-            format, imgstr = image_data.split(";base64,")
-            ext = format.split("/")[-1]
-            if question_instance.image:
-                question_instance.image.delete(save=False)
             try:
+                image_file = validate_poll_question_image(image_data)
+                if image_file is None:
+                    return
+                ext = image_file.name.rsplit(".", 1)[-1]
+                old_image = question_instance.image
+                old_image_name = old_image.name if old_image else None
+                old_image_storage = old_image.storage if old_image else None
                 # Use a unique file name so that replacing an image changes its
                 # URL. Reusing the name keeps the old file in browser caches and
                 # the new image does not show up until a hard reload.
                 file_name = f"question_{question_instance.id}_{uuid.uuid4().hex}.{ext}"
                 question_instance.image.save(
                     file_name,
-                    ContentFile(base64.b64decode(imgstr)),
+                    image_file,
                     save=True,
                 )
+                if (
+                    old_image_name
+                    and old_image_storage
+                    and old_image_name != question_instance.image.name
+                ):
+                    old_image_storage.delete(old_image_name)
             except DjangoValidationError as e:
                 raise serializers.ValidationError({"image_base64": e.messages})
 
@@ -239,12 +286,21 @@ class PollUpdateService:
         ).delete()
 
         for weight, choice_data in enumerate(choices_data):
-            Choice.objects.update_or_create(
-                id=choice_data.get("id"),
-                defaults={
-                    "question": question_instance,
-                    "label": choice_data.get("label", ""),
-                    "is_other_choice": choice_data.get("is_other_choice", False),
-                    "weight": weight,
-                },
-            )
+            choice_id = choice_data.get("id")
+            defaults = {
+                "question": question_instance,
+                "label": choice_data.get("label", ""),
+                "is_other_choice": choice_data.get("is_other_choice", False),
+                "weight": weight,
+            }
+            if choice_id:
+                choice = question_instance.choices.filter(id=choice_id).first()
+                if choice is None:
+                    raise serializers.ValidationError(
+                        {"choices": [_("Choice does not belong to this question.")]}
+                    )
+                for field, value in defaults.items():
+                    setattr(choice, field, value)
+                choice.save()
+            else:
+                Choice.objects.create(**defaults)

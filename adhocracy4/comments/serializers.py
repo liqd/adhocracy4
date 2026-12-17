@@ -30,6 +30,10 @@ class CommentSerializer(serializers.ModelSerializer):
             "content_type",
             "object_pk",
             "last_discussed",
+            "project",
+            "is_censored",
+            "is_removed",
+            "is_reviewed",
             "is_moderator_marked",
         )
         exclude = (

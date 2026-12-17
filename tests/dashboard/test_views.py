@@ -255,6 +255,13 @@ def test_project_publish_redirect(client, project, another_user):
     response = client.post(project_publish_url, {})
     assert redirect_target(response) == "project-edit"
 
+    response = client.post(project_publish_url, {"referrer": "https://evil.example/"})
+    assert redirect_target(response) == "project-edit"
+    response = client.post(
+        project_publish_url, {}, HTTP_REFERER="https://evil.example/"
+    )
+    assert redirect_target(response) == "project-edit"
+
 
 @pytest.mark.django_db
 def test_project_duplicate(

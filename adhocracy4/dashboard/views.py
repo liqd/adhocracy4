@@ -6,6 +6,7 @@ from django.contrib.messages.views import SuccessMessageMixin
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
 from django.views import generic
 from django.views.generic.detail import SingleObjectMixin
@@ -166,10 +167,15 @@ class ProjectPublishView(
         return HttpResponseRedirect(self.get_next())
 
     def get_next(self):
-        if "referrer" in self.request.POST:
-            return self.request.POST["referrer"]
-        elif "referer" in self.request.headers:
-            return self.request.headers["Referer"]
+        referrer = self.request.POST.get("referrer") or self.request.headers.get(
+            "Referer"
+        )
+        if referrer and url_has_allowed_host_and_scheme(
+            referrer,
+            allowed_hosts={self.request.get_host()},
+            require_https=self.request.is_secure(),
+        ):
+            return referrer
 
         return reverse(
             "a4dashboard:project-edit", kwargs={"project_slug": self.project.slug}

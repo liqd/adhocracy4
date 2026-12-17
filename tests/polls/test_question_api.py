@@ -263,6 +263,84 @@ def test_user_answers_included_in_response(
 
 
 @pytest.mark.django_db
+def test_poll_update_rejects_question_from_other_poll(
+    apiclient, admin, poll_factory, question_factory, choice_factory
+):
+    poll = poll_factory()
+    own_question = question_factory(poll=poll, label="own")
+    choice_factory(question=own_question)
+    other_poll = poll_factory()
+    foreign_question = question_factory(poll=other_poll, label="foreign")
+    url = reverse("polls-detail", kwargs={"pk": poll.pk})
+    apiclient.force_authenticate(user=admin)
+
+    data = {
+        "questions": [
+            {
+                "id": foreign_question.id,
+                "label": "hijacked",
+                "help_text": "",
+                "multiple_choice": False,
+                "is_open": False,
+                "choices": [],
+                "answers": [],
+            }
+        ]
+    }
+
+    response = apiclient.put(url, data, format="json")
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    foreign_question.refresh_from_db()
+    assert foreign_question.poll_id == other_poll.id
+    assert foreign_question.label == "foreign"
+    assert Question.objects.filter(pk=own_question.pk).exists()
+
+
+@pytest.mark.django_db
+def test_poll_update_rejects_choice_from_other_question(
+    apiclient, admin, poll_factory, question_factory, choice_factory
+):
+    poll = poll_factory()
+    own_question = question_factory(poll=poll)
+    own_choice = choice_factory(question=own_question, label="own choice")
+    other_poll = poll_factory()
+    foreign_question = question_factory(poll=other_poll)
+    foreign_choice = choice_factory(question=foreign_question, label="foreign choice")
+    url = reverse("polls-detail", kwargs={"pk": poll.pk})
+    apiclient.force_authenticate(user=admin)
+
+    data = {
+        "questions": [
+            {
+                "id": own_question.id,
+                "label": own_question.label,
+                "help_text": "",
+                "multiple_choice": False,
+                "is_open": False,
+                "choices": [
+                    {
+                        "id": foreign_choice.id,
+                        "label": "hijacked",
+                        "is_other_choice": False,
+                    }
+                ],
+                "answers": [],
+            }
+        ]
+    }
+
+    response = apiclient.put(url, data, format="json")
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    foreign_choice.refresh_from_db()
+    assert foreign_choice.question_id == foreign_question.id
+    assert foreign_choice.label == "foreign choice"
+    assert own_choice.pk
+    assert own_question.choices.filter(pk=own_choice.pk).exists()
+
+
+@pytest.mark.django_db
 def test_question_image_requires_alt_text(
     apiclient, admin, poll_factory, question_factory, choice_factory
 ):
@@ -338,6 +416,127 @@ def test_question_image_with_alt_text_succeeds(
     question.refresh_from_db()
     assert question.image
     assert question.image_alt_text == "A red rectangle"
+
+
+@pytest.mark.django_db
+def test_poll_update_validation_is_atomic(
+    apiclient, admin, poll_factory, question_factory, choice_factory
+):
+    poll = poll_factory()
+    question = question_factory(poll=poll, label="own")
+    other_poll = poll_factory()
+    foreign_question = question_factory(poll=other_poll)
+    foreign_choice = choice_factory(question=foreign_question)
+    url = reverse("polls-detail", kwargs={"pk": poll.pk})
+    apiclient.force_authenticate(user=admin)
+
+    data = {
+        "questions": [
+            {
+                "id": question.id,
+                "label": "changed",
+                "help_text": "",
+                "multiple_choice": False,
+                "is_open": False,
+                "choices": [
+                    {
+                        "id": foreign_choice.id,
+                        "label": "hijacked",
+                        "is_other_choice": False,
+                    }
+                ],
+                "answers": [],
+            }
+        ]
+    }
+
+    response = apiclient.put(url, data, format="json")
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    question.refresh_from_db()
+    assert question.label == "own"
+    foreign_choice.refresh_from_db()
+    assert foreign_choice.question_id == foreign_question.id
+
+
+@pytest.mark.django_db
+def test_poll_update_rejects_new_question_with_foreign_choice_id(
+    apiclient, admin, poll_factory, question_factory, choice_factory
+):
+    poll = poll_factory()
+    question = question_factory(poll=poll, label="own")
+    other_poll = poll_factory()
+    foreign_question = question_factory(poll=other_poll)
+    foreign_choice = choice_factory(question=foreign_question)
+    url = reverse("polls-detail", kwargs={"pk": poll.pk})
+    apiclient.force_authenticate(user=admin)
+
+    data = {
+        "questions": [
+            {
+                "label": "new question",
+                "help_text": "",
+                "multiple_choice": False,
+                "is_open": False,
+                "choices": [
+                    {
+                        "id": foreign_choice.id,
+                        "label": "hijacked",
+                        "is_other_choice": False,
+                    }
+                ],
+                "answers": [],
+            }
+        ]
+    }
+
+    response = apiclient.put(url, data, format="json")
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert Question.objects.filter(pk=question.pk).exists()
+    foreign_choice.refresh_from_db()
+    assert foreign_choice.question_id == foreign_question.id
+
+
+@pytest.mark.django_db
+def test_question_image_ignores_spoofed_data_uri_type(
+    apiclient, admin, poll_factory, question_factory, choice_factory
+):
+    poll = poll_factory()
+    question = question_factory(poll=poll)
+    choice_factory(question=question)
+    choice_factory(question=question)
+
+    url = reverse("polls-detail", kwargs={"pk": poll.pk})
+    apiclient.force_authenticate(user=admin)
+    b64_image = _base64_image().replace("data:image/jpeg", "data:text/html", 1)
+
+    data = {
+        "questions": [
+            {
+                "id": question.id,
+                "label": "question with spoofed image type",
+                "help_text": "",
+                "multiple_choice": False,
+                "is_open": False,
+                "choices": [
+                    {"label": "a", "is_other_choice": False, "count": 0},
+                    {"label": "b", "is_other_choice": False, "count": 0},
+                ],
+                "answers": [],
+                "image_base64": b64_image,
+                "image_alt_text": "A red rectangle",
+            }
+        ]
+    }
+
+    response = apiclient.put(url, data, format="json")
+
+    assert response.status_code == status.HTTP_200_OK
+    question.refresh_from_db()
+    assert question.image
+    assert question.image.name.endswith(".jpg")
+    assert not question.image.name.endswith(".html")
 
 
 @pytest.mark.django_db

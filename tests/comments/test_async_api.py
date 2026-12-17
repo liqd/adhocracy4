@@ -124,6 +124,63 @@ def test_authenticated_user_can_edit_own_comment(comment, apiclient):
 
 
 @pytest.mark.django_db
+def test_comment_edit_ignores_protected_fields(comment, apiclient, project_factory):
+    other_project = project_factory()
+    comment.is_blocked = True
+    comment.save()
+    original_project_id = comment.project_id
+    apiclient.force_authenticate(user=comment.creator)
+    url = reverse(
+        "comments_async-detail",
+        kwargs={
+            "pk": comment.pk,
+            "content_type": comment.content_type.pk,
+            "object_pk": comment.object_pk,
+        },
+    )
+    data = {
+        "comment": "edited comment",
+        "is_blocked": False,
+        "is_censored": True,
+        "is_removed": True,
+        "is_reviewed": True,
+        "is_moderator_marked": True,
+        "project": other_project.pk,
+    }
+
+    with active_phase(comment.content_object.module, AskPhase):
+        response = apiclient.patch(url, data, format="json")
+
+    assert response.status_code == status.HTTP_200_OK
+    comment.refresh_from_db()
+    assert comment.comment == "edited comment"
+    assert comment.is_blocked is True
+    assert comment.is_censored is False
+    assert comment.is_removed is False
+    assert comment.is_reviewed is False
+    assert comment.is_moderator_marked is False
+    assert comment.project_id == original_project_id
+
+
+@pytest.mark.django_db
+def test_anonymous_user_cannot_list_comments_of_draft_project(
+    question_ct, question, comment_factory, apiclient
+):
+    comment_factory(content_object=question)
+    project = question.module.project
+    project.is_draft = True
+    project.save(update_fields=["is_draft"])
+    url = reverse(
+        "comments_async-list",
+        kwargs={"content_type": question_ct.pk, "object_pk": question.pk},
+    )
+
+    response = apiclient.get(url)
+
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+
+
+@pytest.mark.django_db
 def test_user_can_not_edit_comment_of_other_user(another_user, comment, apiclient):
     apiclient.force_authenticate(user=another_user)
     url = reverse(
