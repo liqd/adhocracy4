@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -304,20 +305,21 @@ class PollSerializer(serializers.ModelSerializer):
             return instance
 
         service = PollUpdateService(instance, request)
-        service.update_allow_unregistered(validated_data)
-        service.update_hide_results(validated_data)
-        service.update_presentation_mode(validated_data)
-
         questions_data = service.parse_questions()
-        if not questions_data:
-            return instance
 
-        service.validate_question_ids(questions_data)
-        if getattr(settings, "A4_POLL_QUESTION_IMAGES", True):
-            service.validate_question_images(questions_data)
+        if questions_data:
+            service.validate_question_ids(questions_data)
+            if getattr(settings, "A4_POLL_QUESTION_IMAGES", True):
+                service.validate_question_images(questions_data)
 
-        service.delete_removed_questions(questions_data)
-        service.save_questions(questions_data)
+        with transaction.atomic():
+            service.update_allow_unregistered(validated_data)
+            service.update_hide_results(validated_data)
+            service.update_presentation_mode(validated_data)
+            if questions_data:
+                service.delete_removed_questions(questions_data)
+                service.save_questions(questions_data)
+
         service.send_component_updated_signal()
 
         return instance

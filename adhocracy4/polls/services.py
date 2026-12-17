@@ -95,21 +95,26 @@ class PollUpdateService:
         for q_data in questions_data:
             q_error = {}
             question_id = q_data.get("id")
+            question = None
             if question_id:
                 question = self.poll.questions.filter(id=question_id).first()
                 if question is None:
                     q_error["id"] = [_("Question does not belong to this poll.")]
-                else:
-                    for choice_data in q_data.get("choices") or []:
-                        choice_id = choice_data.get("id")
-                        if (
-                            choice_id
-                            and not question.choices.filter(id=choice_id).exists()
-                        ):
-                            q_error["choices"] = [
-                                _("Choice does not belong to this question.")
-                            ]
-                            break
+
+            choices = q_data.get("choices") or []
+            if any(choice_data.get("id") for choice_data in choices) and (
+                question is None
+            ):
+                q_error["choices"] = [_("Choice does not belong to this question.")]
+            elif question is not None:
+                for choice_data in choices:
+                    choice_id = choice_data.get("id")
+                    if choice_id and not question.choices.filter(id=choice_id).exists():
+                        q_error["choices"] = [
+                            _("Choice does not belong to this question.")
+                        ]
+                        break
+
             question_errors.append(q_error)
             if q_error:
                 has_errors = True
@@ -251,8 +256,9 @@ class PollUpdateService:
                 if image_file is None:
                     return
                 ext = image_file.name.rsplit(".", 1)[-1]
-                if question_instance.image:
-                    question_instance.image.delete(save=False)
+                old_image = question_instance.image
+                old_image_name = old_image.name if old_image else None
+                old_image_storage = old_image.storage if old_image else None
                 # Use a unique file name so that replacing an image changes its
                 # URL. Reusing the name keeps the old file in browser caches and
                 # the new image does not show up until a hard reload.
@@ -262,6 +268,12 @@ class PollUpdateService:
                     image_file,
                     save=True,
                 )
+                if (
+                    old_image_name
+                    and old_image_storage
+                    and old_image_name != question_instance.image.name
+                ):
+                    old_image_storage.delete(old_image_name)
             except DjangoValidationError as e:
                 raise serializers.ValidationError({"image_base64": e.messages})
 
