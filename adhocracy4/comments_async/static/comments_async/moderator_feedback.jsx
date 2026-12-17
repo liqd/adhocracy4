@@ -15,9 +15,10 @@ export const ModeratorFeedback = ({ lastEdit, feedbackText }) => {
           <div className="a4-comments__moderator-feedback__date">
             {lastEdit}
           </div>
-          <p className="a4-comments__moderator-feedback__text">
-            {feedbackText}
-          </p>
+          <div
+            className="a4-comments__moderator-feedback__text ck-content"
+            dangerouslySetInnerHTML={{ __html: feedbackText }}
+          />
         </div>
       </div>
     </div>

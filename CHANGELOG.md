@@ -22,6 +22,7 @@ This project (not yet) adheres to [Semantic Versioning](https://semver.org/spec/
 
 ### Fixed
 
+- comments_async: render moderator feedback as rich text instead of escaped HTML
 - images: let project templates place the Uppy upload trigger themselves, add a fallback preview for dropzones without one, and initialize the default dropzone without an action parent
 - moderation: hide deleted comments and only show moderator feedback for
   comments.
