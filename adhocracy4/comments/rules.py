@@ -18,8 +18,10 @@ def content_object_allows_comment(user, comment):
 rules.add_perm(
     "a4comments.view_comment",
     module_predicates.is_allowed_moderate_project
-    | module_predicates.is_public_context
-    | module_predicates.is_context_member,
+    | (
+        (module_predicates.is_public_context | module_predicates.is_context_member)
+        & module_predicates.is_live_context
+    ),
 )
 
 

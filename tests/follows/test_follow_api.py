@@ -37,6 +37,21 @@ def test_user_add_follow(apiclient, project, user):
 
 
 @pytest.mark.django_db
+def test_user_cannot_follow_draft_project(apiclient, project, user):
+    project.is_draft = True
+    project.save()
+    url = reverse("follows-detail", args=[project.slug])
+    apiclient.force_authenticate(user=user)
+
+    response = apiclient.put(url)
+
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert not follow_models.Follow.objects.filter(
+        creator=user, project=project
+    ).exists()
+
+
+@pytest.mark.django_db
 def test_user_unfollow(apiclient, follow):
     project = follow.project
     user = follow.creator

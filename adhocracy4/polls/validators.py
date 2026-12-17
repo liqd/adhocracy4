@@ -16,6 +16,13 @@ from adhocracy4.images.validators import MIN_RESOLUTION_TOLERANCE
 MIN_IMAGE_WIDTH = 1500
 MIN_IMAGE_HEIGHT = 500
 
+IMAGE_FORMAT_EXTENSIONS = {
+    "GIF": "gif",
+    "JPEG": "jpg",
+    "PNG": "png",
+    "WEBP": "webp",
+}
+
 
 def _get_min_resolution():
     """Return the configured minimum resolution for poll question images.
@@ -41,11 +48,15 @@ def validate_poll_question_image(base64_str):
         return None
 
     try:
-        format, imgstr = base64_str.split(";base64,")
-        ext = format.split("/")[-1]
+        _data_uri, imgstr = base64_str.split(";base64,")
         image_data = base64.b64decode(imgstr)
         img = Image.open(BytesIO(image_data))
+        ext = IMAGE_FORMAT_EXTENSIONS.get((img.format or "").upper())
     except (binascii.Error, UnidentifiedImageError, OSError, ValueError):
+        raise rest_exceptions.ValidationError(
+            {"image_base64": [_("The uploaded file is not a valid image.")]}
+        )
+    if ext is None:
         raise rest_exceptions.ValidationError(
             {"image_base64": [_("The uploaded file is not a valid image.")]}
         )

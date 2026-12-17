@@ -23,6 +23,6 @@ class ReportViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
             Comment
         ):
             comment = serializer.instance.content_object
-            if comment.is_reviewed:
+            if comment and comment.is_reviewed:
                 comment.is_reviewed = False
                 comment.save(ignore_modified=True)
