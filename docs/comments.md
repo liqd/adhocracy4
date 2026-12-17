@@ -26,6 +26,7 @@ classDiagram
        subjectType
        useModeratorMarked
        withCategories
+       showPlaceholder [optional]
     }
     class CommentList{
         Required Props
@@ -44,6 +45,7 @@ classDiagram
         useTermsOfUse
         withCategories
         wouldHaveCommentingPermission
+        showPlaceholder [optional]
         hideNotification()
         onCommentDelete()
         onCommentModify()
@@ -73,6 +75,7 @@ classDiagram
         rows [new comment / when editing comment]
         showCancel [when editing]
         showCommentError
+        showPlaceholder [optional]
         subjectId
         subjectType
         useTermsOfUse
@@ -118,6 +121,7 @@ classDiagram
         is_users_own_comment
         moderatorFeedback
         modified
+        showPlaceholder [optional]
         negativeRatings
         object_pk
         orgTermsUrl

@@ -115,3 +115,29 @@ jobs:
         with:
           parallel-finished: true
           carryforward: "python,js"
+
+  frontend-react-19:
+    strategy:
+      fail-fast: false
+      matrix:
+        # React changed the useId format in 19.1, so cover the oldest,
+        # the 19.1 format and the latest 19 together.
+        react-version: ['19.0.0', '19.1.1', '19']
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.8.0
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: 'pnpm'
+      - name: Install dependencies with React ${{ matrix.react-version }} and react-leaflet 5
+        run: |
+          node -e "const fs = require('fs'); const p = JSON.parse(fs.readFileSync('package.json')); p.devDependencies.react = '${{ matrix.react-version }}'; p.devDependencies['react-dom'] = '${{ matrix.react-version }}'; p.devDependencies['react-leaflet'] = '5.0.0'; p.devDependencies['@react-leaflet/core'] = '3.0.0'; fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + '\n')"
+          pnpm install --no-frozen-lockfile
+      - name: Run frontend tests
+        run: pnpm testNoCov

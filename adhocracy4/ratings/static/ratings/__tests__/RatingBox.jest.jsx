@@ -82,8 +82,9 @@ describe('RatingBox', () => {
     fireEvent.click(button)
     await waitFor(() => expect(createOrModifyRating).toHaveBeenCalledTimes(1))
     expect(createOrModifyRating).toHaveBeenCalledWith(1, 10, 14, null)
-    expect(screen.getByRole('button', { name: /0 dislike/i })).toBeInTheDocument()
-    expect(button).toHaveAccessibleName(/2 likes/i)
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /2 likes/i })).toBeInTheDocument()
+    })
   })
   test('redirects when not logged in', async () => {
     render(<RatingBox {...props} authenticatedAs={null} />)

@@ -74,7 +74,7 @@ export default [
   },
 
   {
-    files: ['**/*.jest.js', '**/*.jest.jsx', '**/__mocks__/*.js'],
+    files: ['**/*.jest.js', '**/*.jest.jsx', '**/__mocks__/*.js', 'setupTests.js'],
     languageOptions: {
       globals: {
         ...globals.jest,

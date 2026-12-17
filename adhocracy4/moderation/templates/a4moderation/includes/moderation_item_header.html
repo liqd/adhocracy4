@@ -1,0 +1,116 @@
+{% load i18n %}
+{% translate "Add feedback" as feedback_label %}
+<div class="d-flex flex-wrap">
+    <div class="col-12 col-md-10">
+        <p class="mb-1">
+            {% if item.is_comment %}
+                {{ item.author }}
+                {% translate "posted a" %}
+                <a href="{{ item.detail_url }}">{% translate "comment" %}</a>
+            {% else %}
+                <i class="fas fa-lightbulb me-1" aria-hidden="true"></i>
+                {{ item.author }}
+                {% translate "submitted" %}
+                <a href="{{ item.detail_url }}">{{ item.title }}</a>
+            {% endif %}
+        </p>
+        <p class="mb-1">
+            {% if item.modified %}
+                {% translate "Last edited on" %} {{ item.modified|date:"d.m.Y, H:i" }}
+            {% else %}
+                {% translate "Created on" %} {{ item.created|date:"d.m.Y, H:i" }}
+            {% endif %}
+        </p>
+    </div>
+    <div class="col-auto ms-auto">
+        <div class="dropdown">
+            <button type="button"
+                    class="dropdown-toggle btn btn--none"
+                    data-bs-toggle="dropdown"
+                    aria-haspopup="true"
+                    aria-expanded="false"
+                    aria-label="{% translate 'Notification menu' %}">
+                <i class="fas fa-ellipsis-v" aria-hidden="true"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li>
+                    <form method="post"
+                          action="{% url 'a4moderation:item-read' project.pk item.type item.pk %}"
+                          hx-post="{% url 'a4moderation:item-read' project.pk item.type item.pk %}"
+                          hx-target="closest .moderation-item"
+                          hx-swap="outerHTML">
+                        {% csrf_token %}
+                        <input type="hidden" name="state" value="{{ state }}">
+                        <input type="hidden" name="content_type" value="{{ content_type }}">
+                        <input type="hidden" name="ordering" value="{{ ordering }}">
+                        {% if page %}<input type="hidden" name="page" value="{{ page }}">{% endif %}
+                        {% if item.is_reviewed %}
+                            <input type="hidden" name="read" value="0">
+                            <button class="dropdown-item" type="submit">{% translate "Mark as unread" %}</button>
+                        {% else %}
+                            <input type="hidden" name="read" value="1">
+                            <button class="dropdown-item" type="submit">{% translate "Mark as read" %}</button>
+                        {% endif %}
+                    </form>
+                </li>
+                {% if item.can_edit_feedback %}
+                    <li>
+                        <a class="dropdown-item"
+                           href="{% url 'a4moderation:item-feedback' project.pk item.type item.pk %}?state={{ state }}&content_type={{ content_type }}&ordering={{ ordering }}{% if page %}&page={{ page }}{% endif %}"
+                           hx-get="{% url 'a4moderation:item-feedback' project.pk item.type item.pk %}?state={{ state }}&content_type={{ content_type }}&ordering={{ ordering }}{% if page %}&page={{ page }}{% endif %}"
+                           hx-target="#moderation-feedback-dialog-body"
+                           hx-swap="innerHTML">{{ feedback_label }}</a>
+                    </li>
+                {% endif %}
+                {% if item.can_edit %}
+                    <li>
+                        <a class="dropdown-item"
+                           href="{% url 'a4moderation:item-edit' project.pk item.type item.pk %}?state={{ state }}&content_type={{ content_type }}&ordering={{ ordering }}{% if page %}&page={{ page }}{% endif %}"
+                           hx-get="{% url 'a4moderation:item-edit' project.pk item.type item.pk %}?state={{ state }}&content_type={{ content_type }}&ordering={{ ordering }}{% if page %}&page={{ page }}{% endif %}"
+                           hx-target="closest .moderation-item"
+                           hx-swap="outerHTML">{% translate "Edit" %}</a>
+                    </li>
+                {% endif %}
+                <li>
+                    <form method="post"
+                          action="{% url 'a4moderation:item-resolve' project.pk item.type item.pk %}"
+                          hx-post="{% url 'a4moderation:item-resolve' project.pk item.type item.pk %}"
+                          hx-target="closest .moderation-item"
+                          hx-swap="outerHTML">
+                        {% csrf_token %}
+                        <input type="hidden" name="state" value="{{ state }}">
+                        <input type="hidden" name="content_type" value="{{ content_type }}">
+                        <input type="hidden" name="ordering" value="{{ ordering }}">
+                        {% if page %}<input type="hidden" name="page" value="{{ page }}">{% endif %}
+                        <input type="hidden"
+                               name="resolved"
+                               value="{% if item.is_resolved %}0{% else %}1{% endif %}">
+                        <button class="dropdown-item" type="submit">
+                            {% if item.is_resolved %}
+                                {% translate "Reopen" %}
+                            {% else %}
+                                {% translate "Mark as resolved" %}
+                            {% endif %}
+                        </button>
+                    </form>
+                </li>
+                {% if item.can_delete %}
+                    <li>
+                        <form method="post"
+                              action="{% url 'a4moderation:item-delete' project.pk item.type item.pk %}"
+                              hx-post="{% url 'a4moderation:item-delete' project.pk item.type item.pk %}"
+                              hx-target="closest .moderation-item"
+                              hx-swap="outerHTML">
+                            {% csrf_token %}
+                            <input type="hidden" name="state" value="{{ state }}">
+                            <input type="hidden" name="content_type" value="{{ content_type }}">
+                            <input type="hidden" name="ordering" value="{{ ordering }}">
+                            {% if page %}<input type="hidden" name="page" value="{{ page }}">{% endif %}
+                            <button class="dropdown-item" type="submit">{% translate "Delete" %}</button>
+                        </form>
+                    </li>
+                {% endif %}
+            </ul>
+        </div>
+    </div>
+</div>

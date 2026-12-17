@@ -170,7 +170,7 @@ export default class CommentForm extends React.Component {
       )
     }
 
-    const placeholder = this.props.editing
+    const placeholder = this.props.editing || this.props.showPlaceholder === false
       ? undefined
       : (hasParent ? translated.replyPlaceholder : translated.placeholder)
 

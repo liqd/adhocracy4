@@ -49,7 +49,6 @@ exports[`CommentBox Component comments are fetched and loading spinners is hidde
                           id="searchterm"
                           placeholder=""
                           type="search"
-                          value=""
                         />
                       </div>
                       <button
@@ -199,7 +198,6 @@ exports[`CommentBox Component comments are fetched and loading spinners is hidde
                         id="searchterm"
                         placeholder=""
                         type="search"
-                        value=""
                       />
                     </div>
                     <button

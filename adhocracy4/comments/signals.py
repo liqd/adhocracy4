@@ -14,7 +14,11 @@ comment_removed = Signal()
 
 
 @receiver(post_save, sender=Comment)
-def update_last_discussed(sender, instance, **kwargs):
+def update_last_discussed(sender, instance, update_fields=None, **kwargs):
+    if instance.is_removed or instance.is_censored:
+        return
+    if update_fields is not None and "comment" not in update_fields:
+        return
     if hasattr(instance.content_object, "last_discussed"):
         last_discussed = instance.created
         if instance.last_discussed and instance.last_discussed > last_discussed:
