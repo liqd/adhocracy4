@@ -164,5 +164,34 @@ describe('mandatory choice questions', () => {
     const input = container.querySelector('input[type="radio"]')
     expect(input).toHaveAttribute('aria-invalid', 'true')
     expect(input.getAttribute('aria-describedby')).toContain('id_error-1')
+    expect(container.querySelector('.poll--question--error')).toBeInTheDocument()
+  })
+
+  it('links the other textarea to the question error and shows only one alert', () => {
+    const questionWithOther = {
+      ...mandatoryQuestion,
+      multiple_choice: true,
+      choices: [
+        ...mandatoryQuestion.choices,
+        { id: 12, label: 'other', is_other_choice: true }
+      ],
+      userChoices: [12]
+    }
+    const { container } = render(
+      <PollChoice
+        question={questionWithOther}
+        allowUnregisteredUsers={false}
+        onAnswerChange={jest.fn()}
+        errors={{ 1: ['Please answer this question to continue.'] }}
+      />
+    )
+
+    const textarea = screen.getByRole('textbox')
+    expect(textarea).toHaveAttribute('aria-invalid', 'true')
+    expect(textarea.getAttribute('aria-describedby')).toContain('id_error-1')
+
+    const otherInput = container.querySelector('input[value="12"]')
+    expect(otherInput.getAttribute('aria-describedby')).toContain('textarea-with-counter-12')
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
   })
 })

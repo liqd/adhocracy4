@@ -25,6 +25,7 @@ const TRANSLATED = {
   presentationMultistepLabel: django.gettext('Answer in multiple steps'),
   presentationMultistepSR: django.gettext('Disable this option to answer all questions on one page.'),
   questionsTitle: django.gettext('Questions'),
+  clearMandatory: django.gettext('Remove all mandatory markers'),
   addQuestion: django.gettext('New question'),
   save: django.gettext('Save'),
   updated: django.gettext('The poll has been updated.'),
@@ -174,6 +175,18 @@ export const PollManagement = (props) => {
     })
   }
 
+  const clearErrorField = (index, field) => {
+    setErrors((prev) => {
+      const questionError = prev[index]
+      if (!questionError || !(field in questionError)) return prev
+      const next = [...prev]
+      const cleared = { ...questionError }
+      delete cleared[field]
+      next[index] = cleared
+      return next
+    })
+  }
+
   const updateChoice = (questionIndex, choiceIndex, updates) => {
     setQuestions((prev) => prev.map((question, i) => {
       if (i !== questionIndex) return question
@@ -201,6 +214,7 @@ export const PollManagement = (props) => {
       next[questionIndex] = { ...questionError, choices: nextChoices }
       return next
     })
+    clearErrorField(questionIndex, 'is_mandatory')
   }
 
   const clearAlert = () => {
@@ -236,6 +250,20 @@ export const PollManagement = (props) => {
     setErrors([])
   }
 
+  const handleClearMandatory = () => {
+    if (!questions.some((question) => question.is_mandatory)) return
+    setQuestions((prev) => prev.map((question) => (
+      question.is_mandatory ? { ...question, is_mandatory: false } : question
+    )))
+    markDirty()
+    setErrors((prev) => prev.map((questionError) => {
+      if (!questionError || !('is_mandatory' in questionError)) return questionError
+      const next = { ...questionError }
+      delete next.is_mandatory
+      return next
+    }))
+  }
+
   const handleQuestionDelete = (index) => {
     // The update endpoint ignores an empty question list, so the editor always
     // keeps at least one question to avoid a save that silently does nothing.
@@ -265,10 +293,12 @@ export const PollManagement = (props) => {
       }
     }))
     markDirty()
+    clearErrorField(expandedIndex, 'is_mandatory')
   }
 
   const handleAnswerTypeChange = (multipleChoice) => {
     updateQuestion(expandedIndex, { multiple_choice: multipleChoice })
+    clearErrorField(expandedIndex, 'is_mandatory')
   }
 
   const handleDragStart = (index) => setDragIndex(index)
@@ -369,6 +399,7 @@ export const PollManagement = (props) => {
       }
     }))
     markDirty()
+    clearErrorField(expandedIndex, 'is_mandatory')
   }
 
   const handleChoiceAppend = () => {
@@ -381,6 +412,7 @@ export const PollManagement = (props) => {
       return { ...question, choices }
     }))
     markDirty()
+    clearErrorField(expandedIndex, 'is_mandatory')
   }
 
   const handleOtherChoiceToggle = () => {
@@ -396,6 +428,7 @@ export const PollManagement = (props) => {
       return { ...question, choices: [...question.choices, createEmptyChoice(true)] }
     }))
     markDirty()
+    clearErrorField(expandedIndex, 'is_mandatory')
   }
 
   const handleImageChange = (questionKey, base64) => {
@@ -503,7 +536,15 @@ export const PollManagement = (props) => {
     <form className="poll-management" onSubmit={handleSubmit}>
       <section className="poll-management__questions">
         <div className="poll-management__questions-header">
-          <h2 className="poll-management__section-title">{TRANSLATED.questionsTitle}</h2>
+          <h2 className="a4-sr-only">{TRANSLATED.questionsTitle}</h2>
+          <button
+            type="button"
+            className="poll-management__clear-mandatory"
+            onClick={handleClearMandatory}
+            disabled={!questions.some((question) => question.is_mandatory)}
+          >
+            {TRANSLATED.clearMandatory}
+          </button>
           <AddQuestionDropdown
             onAddMultipleChoice={() => handleQuestionAppend(false, true)}
             onAddOpen={() => handleQuestionAppend(true)}
@@ -543,6 +584,7 @@ export const PollManagement = (props) => {
                   onLabelChange={(label) => updateQuestion(index, { label })}
                   onHelpTextChange={(helpText) => updateQuestion(index, { help_text: helpText })}
                   onConfidentialChange={(value) => updateQuestion(index, { is_confidential: value })}
+                  onMandatoryChange={(value) => updateQuestion(index, { is_mandatory: value })}
                   onMultipleChoiceChange={handleAnswerTypeChange}
                   onOpenChange={handleOpenChange}
                   onImageChange={handleImageChange}

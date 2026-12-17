@@ -18,7 +18,15 @@ const ChoiceInput = ({
   isResult = false,
   required = false,
   errorId
-}) => (
+}) => {
+  const describedByIds = [
+    !isResult && checked && choice.is_other_choice
+      ? 'textarea-with-counter-' + choice.id
+      : null,
+    errorId
+  ].filter(Boolean).join(' ')
+
+  return (
   <div className="poll-choice__input-wrapper">
     {!isResult
       ? (
@@ -33,7 +41,7 @@ const ChoiceInput = ({
           disabled={disabled}
           aria-required={required ? 'true' : undefined}
           aria-invalid={errorId ? 'true' : undefined}
-          aria-describedby={['textarea-with-counter-' + choice.id, errorId].filter(Boolean).join(' ')}
+          aria-describedby={describedByIds || undefined}
         />
         )
       : (
@@ -51,7 +59,8 @@ const ChoiceInput = ({
         </div>
         )}
   </div>
-)
+  )
+}
 
 export const ChoiceRow = React.memo(({
   choice,
@@ -62,6 +71,7 @@ export const ChoiceRow = React.memo(({
   otherChoiceAnswer,
   onOtherChange,
   errors,
+  questionId,
   name,
   isResult = false,
   review = false,
@@ -125,6 +135,9 @@ export const ChoiceRow = React.memo(({
             onChange={onOtherChange}
             disabled={disabled}
             error={errors}
+            errorField={questionId}
+            errorId={errorId}
+            showError={false}
             label={translated.other}
             required={required}
           />
