@@ -4,35 +4,105 @@
   ],
   "packageRules": [
     {
-      "groupName": "eslint packages",
-      "matchPackageNames": [
-        "/^eslint/"
-      ]
-    },
-    {
       "matchPackageNames": [
         "Django"
       ],
-      "allowedVersions": "/(^4\\.2\\.[0-9]+$)|(^5\\.2\\.[0-9]+$)|(^6\\.2\\.[0-9]+$)/"
+      "allowedVersions": "/(^4\\.2\\.[0-9]+$)|(^5\\.2\\.[0-9]+$)/"
     },
     {
+      "description": "Group and automerge minor and patch dependency updates",
+      "groupName": "all minor and patch updates",
       "matchDepTypes": [
-        "dependencies"
-      ],
-      "matchUpdateTypes": [
-        "patch"
-      ],
-      "automerge": true
-    },
-    {
-      "matchDepTypes": [
-        "devDependencies"
+        "dependencies",
+        "devDependencies",
+        "project.dependencies",
+        "project.optional-dependencies",
+        "dependency-groups"
       ],
       "matchUpdateTypes": [
         "minor",
         "patch"
       ],
       "automerge": true
+    },
+    {
+      "description": "Group remaining major updates into infrastructure updates",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "groupName": "major infrastructure updates",
+      "groupSlug": "major-infrastructure"
+    },
+    {
+      "description": "Group major Python updates",
+      "matchDatasources": [
+        "pypi"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "groupName": "major Python updates",
+      "groupSlug": "major-python"
+    },
+    {
+      "description": "Group major frontend runtime updates",
+      "matchDatasources": [
+        "npm"
+      ],
+      "matchDepTypes": [
+        "dependencies"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "groupName": "major frontend runtime updates",
+      "groupSlug": "major-frontend-runtime"
+    },
+    {
+      "description": "Group major frontend tooling updates",
+      "matchDatasources": [
+        "npm"
+      ],
+      "matchDepTypes": [
+        "devDependencies"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "groupName": "major frontend tooling updates",
+      "groupSlug": "major-frontend-tooling"
+    },
+    {
+      "description": "Group eslint packages",
+      "groupName": "eslint packages",
+      "matchPackageNames": [
+        "eslint",
+        "/^eslint-/",
+        "/^@eslint\\//"
+      ]
+    },
+    {
+      "description": "Hold python-dateutil major updates until celery supports v4",
+      "matchPackageNames": [
+        "python-dateutil"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "pnpm-workspace overrides are security pins managed manually via pnpm audit",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchFileNames": [
+        "pnpm-workspace.yaml"
+      ],
+      "matchDepTypes": [
+        "pnpm-workspace.overrides"
+      ],
+      "enabled": false
     }
   ],
   "digest": {
@@ -40,10 +110,5 @@
   },
   "labels": [
     "renovate"
-  ],
-  "pip_requirements": {
-    "fileMatch": [
-      "^requirements/.*\\.txt$"
-    ]
-  }
+  ]
 }
