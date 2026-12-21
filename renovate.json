@@ -17,22 +17,114 @@
     },
     {
       "matchDepTypes": [
-        "dependencies"
-      ],
-      "matchUpdateTypes": [
-        "patch"
-      ],
-      "automerge": true
-    },
-    {
-      "matchDepTypes": [
-        "devDependencies"
+        "dependencies",
+        "project.dependencies",
+        "project.optional-dependencies"
       ],
       "matchUpdateTypes": [
         "minor",
         "patch"
       ],
       "automerge": true
+    },
+    {
+      "matchDepTypes": [
+        "devDependencies",
+        "dependency-groups"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "automerge": true
+    },
+    {
+      "groupName": "all minor and patch updates",
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ]
+    },
+    {
+      "description": "Group remaining major updates into infrastructure updates",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "groupName": "major infrastructure updates",
+      "groupSlug": "major-infrastructure"
+    },
+    {
+      "description": "Group major Python updates",
+      "matchDatasources": [
+        "pypi"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "groupName": "major Python updates",
+      "groupSlug": "major-python"
+    },
+    {
+      "description": "Group major frontend runtime updates",
+      "matchDatasources": [
+        "npm"
+      ],
+      "matchDepTypes": [
+        "dependencies"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "groupName": "major frontend runtime updates",
+      "groupSlug": "major-frontend-runtime"
+    },
+    {
+      "description": "Group major frontend tooling updates",
+      "matchDatasources": [
+        "npm"
+      ],
+      "matchDepTypes": [
+        "devDependencies"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "groupName": "major frontend tooling updates",
+      "groupSlug": "major-frontend-tooling"
+    },
+    {
+      "description": "Hold django-polymorphic until coordinated adhocracy4 and project migrations",
+      "matchPackageNames": [
+        "django-polymorphic"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Hold python-dateutil major updates until celery supports v4",
+      "matchPackageNames": [
+        "python-dateutil"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "pnpm-workspace overrides are security pins managed manually via pnpm audit",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchFileNames": [
+        "pnpm-workspace.yaml"
+      ],
+      "matchDepTypes": [
+        "pnpm-workspace.overrides"
+      ],
+      "enabled": false
     }
   ],
   "digest": {
@@ -40,10 +132,5 @@
   },
   "labels": [
     "renovate"
-  ],
-  "pip_requirements": {
-    "fileMatch": [
-      "^requirements/.*\\.txt$"
-    ]
-  }
+  ]
 }
