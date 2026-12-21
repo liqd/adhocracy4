@@ -80,37 +80,48 @@ describe('<PollResults> Likert', () => {
     ]
   }
 
-  test('renders summary figures over the scale answers', () => {
-    render(<PollResults question={question} />)
+  test('shows answer counts without percentages, summary cards or bar chart', () => {
+    const { container } = render(<PollResults question={question} />)
 
-    expect(screen.getByText('Disagreement')).toBeInTheDocument()
-    expect(screen.getByText('Neutral')).toBeInTheDocument()
-    expect(screen.getByText('Agreement')).toBeInTheDocument()
-    expect(screen.getAllByText('30.0 %').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('10.0 %').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('60.0 %').length).toBeGreaterThan(0)
+    expect(screen.queryByText('%')).not.toBeInTheDocument()
+    expect(container.querySelector('.poll-likert-result__bar')).not.toBeInTheDocument()
+    expect(container.querySelector('.poll-likert-result__summary')).not.toBeInTheDocument()
+    expect(screen.queryByText('Disagreement')).not.toBeInTheDocument()
+    expect(screen.queryByText('Neutral')).not.toBeInTheDocument()
+    expect(screen.queryByText('Agreement')).not.toBeInTheDocument()
+
+    const legendItems = Array.from(
+      container.querySelectorAll('.poll-likert-result__legend-item')
+    )
+    expect(legendItems).toHaveLength(5)
+    expect(legendItems[0]).toHaveTextContent('Strongly disagree')
+    expect(legendItems[0]).toHaveTextContent('10')
+    expect(legendItems[4]).toHaveTextContent('Strongly agree')
+    expect(legendItems[4]).toHaveTextContent('20')
   })
 
-  test('shows every scale point with count and share in order', () => {
+  test('shows every scale point with count in order in the expandable table', () => {
     const { container } = render(<PollResults question={question} />)
+    const headers = Array.from(
+      container.querySelectorAll('.poll-likert-result__table thead th')
+    ).map((element) => element.textContent)
+    expect(headers).toEqual(['Scale point', 'Count'])
     const rows = Array.from(container.querySelectorAll('.poll-likert-result__table tbody tr'))
     expect(rows).toHaveLength(5)
     expect(rows[0]).toHaveTextContent('Strongly disagree')
     expect(rows[0]).toHaveTextContent('10')
-    expect(rows[0]).toHaveTextContent('20.0 %')
     expect(rows[1]).toHaveTextContent('Disagree')
     expect(rows[4]).toHaveTextContent('Strongly agree')
     expect(rows[4]).toHaveTextContent('20')
-    expect(rows[4]).toHaveTextContent('40.0 %')
   })
 
-  test('shows no answer separately and excludes it from the scale total', () => {
+  test('shows no answer count separately without percentages', () => {
     const { container } = render(<PollResults question={question} />)
 
     expect(screen.getByText('No answer')).toBeInTheDocument()
     const noAnswer = container.querySelector('.poll-likert-result__no-answer')
     expect(noAnswer).toHaveTextContent('5')
-    expect(noAnswer).toHaveTextContent('9.1 %')
+    expect(noAnswer).not.toHaveTextContent('%')
   })
 
   test('marks the submitted scale point', () => {
@@ -157,11 +168,14 @@ describe('<PollResults> Likert', () => {
   })
 
   test('detects Likert from is_likert when questionType is absent', () => {
-    const { questionType, ...withoutType } = question
-    render(<PollResults question={{ ...withoutType, userChoices: [] }} />)
+    const withoutType = { ...question }
+    delete withoutType.questionType
+    const { container } = render(
+      <PollResults question={{ ...withoutType, userChoices: [] }} />
+    )
 
-    expect(screen.getByText('Agreement')).toBeInTheDocument()
-    expect(screen.getByText('Disagreement')).toBeInTheDocument()
+    expect(container.querySelector('.poll-likert-result__legend')).toBeInTheDocument()
+    expect(container.querySelector('.poll-likert-result__details')).toBeInTheDocument()
   })
 })
 

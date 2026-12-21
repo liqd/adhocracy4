@@ -228,16 +228,17 @@ def test_human_readable_poll_export_likert_summary(
     assert export_view.get_header() == ["Respondent", "I like this poll"]
     rows = list(export_view.export_rows())
     assert len(rows) == 6
+    assert sorted(row[1] for row in rows) == [0, 1, 1, 1, 4, 4]
 
     summary = export_view.get_likert_summary_rows()
     assert summary[0] == ["I like this poll", "", "", ""]
     assert summary[1] == ["Scale point", "Count", "Share", ""]
-    assert summary[2] == ["Strongly disagree", 3, "60.0 %", ""]
-    assert summary[3] == ["Disagree", 0, "0.0 %", ""]
-    assert summary[4] == ["Neither agree nor disagree", 0, "0.0 %", ""]
-    assert summary[5] == ["Agree", 2, "40.0 %", ""]
-    assert summary[6] == ["Strongly agree", 0, "0.0 %", ""]
-    assert summary[7] == ["No answer", 1, "16.7 %", ""]
+    assert summary[2] == [1, 3, "60.0 %", ""]
+    assert summary[3] == [2, 0, "0.0 %", ""]
+    assert summary[4] == [3, 0, "0.0 %", ""]
+    assert summary[5] == [4, 2, "40.0 %", ""]
+    assert summary[6] == [5, 0, "0.0 %", ""]
+    assert summary[7] == [0, 1, "16.7 %", ""]
     assert summary[8] == ["Answered", 6, "", ""]
 
 

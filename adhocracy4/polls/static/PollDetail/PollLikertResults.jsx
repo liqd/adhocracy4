@@ -4,53 +4,12 @@ import django from 'django'
 import QuestionImage from './QuestionImage'
 
 const translated = {
-  agreement: django.gettext('Agreement'),
-  neutral: django.gettext('Neutral'),
-  disagreement: django.gettext('Disagreement'),
   noAnswer: django.gettext('No answer'),
   showDetails: django.gettext('Show details'),
   scalePoint: django.gettext('Scale point'),
   count: django.gettext('Count'),
-  share: django.gettext('Share'),
-  answered: django.gettext('Answered'),
-  selected: django.gettext('Selected'),
-  barLabel: django.gettext('Distribution of answers on the Likert scale')
+  selected: django.gettext('Selected')
 }
-
-const percent = (count, total) => (total ? (count / total) * 100 : 0)
-
-const formatPercent = (value) => new Intl.NumberFormat(undefined, {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1
-}).format(value) + ' %'
-
-const LikertResultBar = ({ segments, center }) => (
-  <div
-    className="poll-likert-result__bar"
-    role="img"
-    aria-label={translated.barLabel}
-  >
-    {center !== null && (
-      <span
-        className="poll-likert-result__center"
-        style={{ left: center + '%' }}
-        aria-hidden="true"
-      />
-    )}
-    {segments.map((segment) => (
-      <span
-        key={segment.key}
-        className={'poll-likert-result__segment ' + segment.className}
-        style={{ width: segment.share + '%' }}
-        title={segment.label + ': ' + formatPercent(segment.share)}
-      >
-        <span className="poll-likert-result__segment-label">
-          {formatPercent(segment.share)}
-        </span>
-      </span>
-    ))}
-  </div>
-)
 
 export const PollLikertResults = ({ question, userChoices = [] }) => {
   const choices = question.choices || []
@@ -60,54 +19,26 @@ export const PollLikertResults = ({ question, userChoices = [] }) => {
 
   const isUserChoice = (id) => userChoiceId != null && id === userChoiceId
 
-  const counts = scaleChoices.map((choice) => choice.count ?? 0)
-  const scaleTotal = counts.reduce((sum, count) => sum + count, 0)
+  const scaleTotal = scaleChoices.reduce(
+    (sum, choice) => sum + (choice.count ?? 0),
+    0
+  )
   const noAnswerCount = noAnswerChoice ? (noAnswerChoice.count ?? 0) : 0
   const answeredTotal = scaleTotal + noAnswerCount
 
   const neutralIndex = Math.floor(scaleChoices.length / 2)
-  const negativeChoices = scaleChoices.slice(0, neutralIndex)
-  const neutralChoice = scaleChoices[neutralIndex]
-  const positiveChoices = scaleChoices.slice(neutralIndex + 1)
 
-  const sumCounts = (items) => items.reduce(
-    (sum, choice) => sum + (choice.count ?? 0),
-    0
-  )
-
-  const negativeCount = sumCounts(negativeChoices)
-  const neutralCount = neutralChoice ? (neutralChoice.count ?? 0) : 0
-  const positiveCount = sumCounts(positiveChoices)
-
-  const segments = [
-    ...negativeChoices.map((choice, index) => ({
-      key: choice.id,
-      label: choice.label,
-      share: percent(choice.count ?? 0, scaleTotal),
-      className: 'poll-likert-result__segment--negative poll-likert-result__segment--tone-' + (index + 1)
-    })),
-    ...(neutralChoice
-      ? [{
-          key: neutralChoice.id,
-          label: neutralChoice.label,
-          share: percent(neutralChoice.count ?? 0, scaleTotal),
-          className: 'poll-likert-result__segment--neutral'
-        }]
-      : []),
-    ...positiveChoices.map((choice, index) => ({
-      key: choice.id,
-      label: choice.label,
-      share: percent(choice.count ?? 0, scaleTotal),
-      className: 'poll-likert-result__segment--positive poll-likert-result__segment--tone-' + (index + 1)
-    }))
-  ]
-
-  const negativeShare = percent(negativeCount, scaleTotal)
-  const neutralShare = percent(neutralCount, scaleTotal)
-  const positiveShare = percent(positiveCount, scaleTotal)
-  const center = segments.length
-    ? percent(negativeCount + neutralCount / 2, scaleTotal)
-    : null
+  const getSwatchClass = (index) => {
+    if (index < neutralIndex) {
+      const tone = index === neutralIndex - 1 ? ' poll-likert-result__legend-swatch--tone-2' : ''
+      return 'poll-likert-result__legend-swatch--negative' + tone
+    }
+    if (index === neutralIndex) {
+      return 'poll-likert-result__legend-swatch--neutral'
+    }
+    const tone = index > neutralIndex + 1 ? ' poll-likert-result__legend-swatch--tone-2' : ''
+    return 'poll-likert-result__legend-swatch--positive' + tone
+  }
 
   const participantText = django.ngettext(
     '1 person has answered.',
@@ -128,53 +59,24 @@ export const PollLikertResults = ({ question, userChoices = [] }) => {
         <div className="poll__help-text">{question.help_text}</div>
       )}
 
-      <div className="poll-likert-result__summary">
-        <div className="poll-likert-result__figure poll-likert-result__figure--negative">
-          <span className="poll-likert-result__figure-label">
-            {translated.disagreement}
-          </span>
-          <span className="poll-likert-result__figure-value">
-            {formatPercent(negativeShare)}
-          </span>
-        </div>
-        <div className="poll-likert-result__figure poll-likert-result__figure--neutral">
-          <span className="poll-likert-result__figure-label">
-            {translated.neutral}
-          </span>
-          <span className="poll-likert-result__figure-value">
-            {formatPercent(neutralShare)}
-          </span>
-        </div>
-        <div className="poll-likert-result__figure poll-likert-result__figure--positive">
-          <span className="poll-likert-result__figure-label">
-            {translated.agreement}
-          </span>
-          <span className="poll-likert-result__figure-value">
-            {formatPercent(positiveShare)}
-          </span>
-        </div>
-      </div>
-
-      <LikertResultBar segments={segments} center={center} />
-
       <ul className="poll-likert-result__legend">
-        {segments.map((segment) => (
+        {scaleChoices.map((choice, index) => (
           <li
-            key={segment.key}
+            key={choice.id}
             className={
               'poll-likert-result__legend-item' +
-              (isUserChoice(segment.key)
+              (isUserChoice(choice.id)
                 ? ' poll-likert-result__legend-item--selected'
                 : '')
             }
           >
             <span
-              className={'poll-likert-result__legend-swatch ' + segment.className}
+              className={'poll-likert-result__legend-swatch ' + getSwatchClass(index)}
               aria-hidden="true"
             />
             <span className="poll-likert-result__legend-label">
-              {segment.label}
-              {isUserChoice(segment.key) && (
+              {choice.label}
+              {isUserChoice(choice.id) && (
                 <>
                   {' '}
                   <i
@@ -186,7 +88,7 @@ export const PollLikertResults = ({ question, userChoices = [] }) => {
               )}
             </span>
             <span className="poll-likert-result__legend-value">
-              {formatPercent(segment.share)}
+              {choice.count ?? 0}
             </span>
           </li>
         ))}
@@ -202,7 +104,6 @@ export const PollLikertResults = ({ question, userChoices = [] }) => {
             <tr>
               <th scope="col">{translated.scalePoint}</th>
               <th scope="col">{translated.count}</th>
-              <th scope="col">{translated.share}</th>
             </tr>
           </thead>
           <tbody>
@@ -229,7 +130,6 @@ export const PollLikertResults = ({ question, userChoices = [] }) => {
                   )}
                 </th>
                 <td>{choice.count ?? 0}</td>
-                <td>{formatPercent(percent(choice.count ?? 0, scaleTotal))}</td>
               </tr>
             ))}
           </tbody>
@@ -260,8 +160,6 @@ export const PollLikertResults = ({ question, userChoices = [] }) => {
           </span>
           <span className="poll-likert-result__figure-value">
             {noAnswerCount}
-            {' '}
-            ({formatPercent(percent(noAnswerCount, answeredTotal))})
           </span>
         </div>
       )}

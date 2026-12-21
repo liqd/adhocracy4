@@ -293,13 +293,26 @@ class HumanReadablePollExportView(PollExportView):
         return _("Anonymous %(number)s") % {"number": number}
 
     def _choice_answer(self, user_key, question):
+        is_likert = question.question_type == poll_models.Question.QuestionType.LIKERT
+        likert_values = {}
+        if is_likert:
+            scale_number = 0
+            for choice in question.choices.all():
+                if choice.is_likert_no_answer:
+                    likert_values[choice.id] = 0
+                else:
+                    scale_number += 1
+                    likert_values[choice.id] = scale_number
+
         selected = []
         for choice in question.choices.all():
             vote = self._user_votes.get(user_key, {}).get(choice.id)
             if not vote:
                 continue
 
-            if choice.is_other_choice:
+            if is_likert:
+                selected.append(likert_values[choice.id])
+            elif choice.is_other_choice:
                 other_text = self._other_votes_map.get(vote.id, "")
                 if other_text:
                     selected.append(_("Other: %(answer)s") % {"answer": other_text})
@@ -307,6 +320,13 @@ class HumanReadablePollExportView(PollExportView):
                     selected.append(_("Other"))
             else:
                 selected.append(choice.label)
+
+        if is_likert:
+            if not selected:
+                return ""
+            if len(selected) == 1:
+                return selected[0]
+            return " | ".join(str(value) for value in selected)
 
         return " | ".join(selected)
 
@@ -348,17 +368,17 @@ class HumanReadablePollExportView(PollExportView):
 
             rows.append([question.label, "", "", ""])
             rows.append([str(_("Scale point")), str(_("Count")), str(_("Share")), ""])
-            for choice in scale_choices:
+            for scale_number, choice in enumerate(scale_choices, start=1):
                 count = self._choice_counts.get(choice.id, 0)
                 share = (count / scale_total * 100) if scale_total else 0
-                rows.append([choice.label, count, f"{share:.1f} %", ""])
+                rows.append([scale_number, count, f"{share:.1f} %", ""])
             if no_answer_choice:
                 share = (
                     (no_answer_total / answered_total * 100) if answered_total else 0
                 )
                 rows.append(
                     [
-                        no_answer_choice.label,
+                        0,
                         no_answer_total,
                         f"{share:.1f} %",
                         "",

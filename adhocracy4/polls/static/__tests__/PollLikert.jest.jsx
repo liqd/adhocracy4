@@ -63,6 +63,11 @@ describe('PollLikert', () => {
     expect(
       container.querySelector('.poll-likert__option--no-answer .poll-likert__number')
     ).not.toBeInTheDocument()
+
+    const firstOption = container.querySelector('.poll-likert__option')
+    expect(firstOption.children[0]).toHaveClass('poll-likert__input')
+    expect(firstOption.children[1]).toHaveClass('poll-likert__number')
+    expect(firstOption.children[2]).toHaveClass('poll-likert__label')
   })
 
   it('shows the no answer option separately from the scale', () => {
