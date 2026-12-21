@@ -665,6 +665,104 @@ describe('PollManagement', () => {
     expect(noAnswer.id).toBe(60)
   })
 
+  it('asks for confirmation before removing an answered Likert no-answer option', async () => {
+    const likertQuestion = {
+      ...persistedLikertQuestion,
+      choices: [
+        ...persistedLikertQuestion.choices,
+        {
+          id: 60,
+          label: 'No answer',
+          is_other_choice: false,
+          is_likert_no_answer: true
+        }
+      ]
+    }
+    mockPollData = { ...mockPollData, questions: [likertQuestion] }
+    mockSavedData = { ...mockSavedData, questions: [likertQuestion] }
+
+    renderManagement({ likertEnabled: true })
+    fireEvent.click(await screen.findByText('Likert question'))
+    const noAnswerButton = screen.getByRole('button', { name: 'No answer' })
+    expect(noAnswerButton).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(noAnswerButton)
+    expect(
+      screen.getByText('Removing this answer option will delete existing answers.')
+    ).toBeInTheDocument()
+    expect(noAnswerButton).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(
+      screen.queryByText('Removing this answer option will delete existing answers.')
+    ).not.toBeInTheDocument()
+    expect(noAnswerButton).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(noAnswerButton)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove answer option' }))
+    expect(noAnswerButton).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const [payload] = api.poll.change.mock.calls[0]
+    expect(payload.questions[0].reset_answers).toBe(true)
+    expect(
+      payload.questions[0].choices.some((choice) => choice.is_likert_no_answer)
+    ).toBe(false)
+    expect(payload.questions[0].choices).toHaveLength(5)
+  })
+
+  it('asks for reset confirmation when the server rejects an answered option removal', async () => {
+    const likertQuestion = {
+      ...persistedLikertQuestion,
+      totalVoteCount: 0,
+      hasResponses: false,
+      choices: [
+        ...persistedLikertQuestion.choices,
+        {
+          id: 60,
+          label: 'No answer',
+          is_other_choice: false,
+          is_likert_no_answer: true
+        }
+      ]
+    }
+    mockPollData = { ...mockPollData, questions: [likertQuestion] }
+    api.poll.change.mockImplementationOnce(() => mockMakeDeferred(
+      null,
+      true,
+      {
+        status: 400,
+        responseText: JSON.stringify({
+          questions: [
+            {
+              reset_required: ['Please confirm the reset.'],
+              choices: ['Removing answer options with existing answers will delete them.']
+            }
+          ]
+        })
+      }
+    ))
+
+    renderManagement({ likertEnabled: true })
+    fireEvent.click(await screen.findByText('Likert question'))
+    fireEvent.click(screen.getByRole('button', { name: 'No answer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(
+      await screen.findByText(
+        'This question already has answers. Saving this change will delete existing answers.'
+      )
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset answers and save' }))
+
+    expect(api.poll.change).toHaveBeenCalledTimes(2)
+    const [payload] = api.poll.change.mock.calls[1]
+    expect(payload.questions[0].reset_answers).toBe(true)
+    expect(
+      payload.questions[0].choices.some((choice) => choice.is_likert_no_answer)
+    ).toBe(false)
+  })
+
   it('asks for reset confirmation when the server rejects a save with responses', async () => {
     mockPollData = {
       ...mockPollData,
@@ -709,7 +807,7 @@ describe('PollManagement', () => {
 
     expect(
       await screen.findByText(
-        'This question already has answers. Changing the type will delete them.'
+        'This question already has answers. Saving this change will delete existing answers.'
       )
     ).toBeInTheDocument()
     expect(screen.getAllByText('First question').length).toBeGreaterThan(0)
@@ -751,14 +849,14 @@ describe('PollManagement', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await screen.findByText(
-      'This question already has answers. Changing the type will delete them.'
+      'This question already has answers. Saving this change will delete existing answers.'
     )
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(api.poll.change).toHaveBeenCalledTimes(1)
     expect(
       screen.queryByText(
-        'This question already has answers. Changing the type will delete them.'
+        'This question already has answers. Saving this change will delete existing answers.'
       )
     ).not.toBeInTheDocument()
     expect(screen.getAllByText(/^Item %\(number\)s/)).toHaveLength(5)
@@ -926,7 +1024,7 @@ describe('PollManagement', () => {
 
     expect(
       screen.queryByText(
-        'This question already has answers. Changing the type will delete them.'
+        'This question already has answers. Saving this change will delete existing answers.'
       )
     ).not.toBeInTheDocument()
     expect(document.querySelector('#alert')).toHaveTextContent(

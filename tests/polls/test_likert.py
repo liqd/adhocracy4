@@ -322,6 +322,85 @@ def test_changing_likert_labels_keeps_votes(
 
 
 @pytest.mark.django_db
+def test_removing_likert_no_answer_with_votes_requires_reset(
+    user,
+    user_factory,
+    apiclient,
+    admin,
+    poll_factory,
+    likert_question_factory,
+    likert_choice_factory,
+    likert_no_answer_choice_factory,
+    vote_factory,
+):
+    poll = poll_factory()
+    question = likert_question_factory(poll=poll)
+    choices = [
+        likert_choice_factory(question=question, label=label, weight=index)
+        for index, label in enumerate(LIKERT_LABELS)
+    ]
+    no_answer = likert_no_answer_choice_factory(question=question, weight=5)
+    scale_vote = vote_factory(choice=choices[0], creator=user)
+    no_answer_vote = vote_factory(choice=no_answer, creator=user_factory())
+
+    payload = likert_payload(question)
+
+    response = update_poll(apiclient, admin, poll, payload)
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "Removing answer options" in str(response.data)
+    assert response.data["questions"][0]["reset_required"]
+    assert Choice.objects.filter(pk=no_answer.pk).exists()
+    assert Vote.objects.filter(pk=no_answer_vote.pk).exists()
+
+    payload["reset_answers"] = True
+    response = update_poll(apiclient, admin, poll, payload)
+
+    assert response.status_code == status.HTTP_200_OK, response.data
+    assert not Choice.objects.filter(pk=no_answer.pk).exists()
+    assert not Vote.objects.filter(pk=no_answer_vote.pk).exists()
+    assert Vote.objects.filter(pk=scale_vote.pk).exists()
+
+
+@pytest.mark.django_db
+def test_replacing_likert_scale_choice_with_votes_requires_reset(
+    user,
+    apiclient,
+    admin,
+    poll_factory,
+    likert_question_factory,
+    likert_choice_factory,
+    vote_factory,
+):
+    poll = poll_factory()
+    question = likert_question_factory(poll=poll)
+    choices = [
+        likert_choice_factory(question=question, label=label, weight=index)
+        for index, label in enumerate(LIKERT_LABELS)
+    ]
+    vote = vote_factory(choice=choices[0], creator=user)
+
+    payload = likert_payload(question)
+    payload["choices"][0].pop("id")
+    payload["choices"][0]["label"] = "Replacement"
+
+    response = update_poll(apiclient, admin, poll, payload)
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.data["questions"][0]["reset_required"]
+    assert Choice.objects.filter(pk=choices[0].pk).exists()
+    assert Vote.objects.filter(pk=vote.pk).exists()
+
+    payload["reset_answers"] = True
+    response = update_poll(apiclient, admin, poll, payload)
+
+    assert response.status_code == status.HTTP_200_OK, response.data
+    assert not Choice.objects.filter(pk=choices[0].pk).exists()
+    assert not Vote.objects.filter(pk=vote.pk).exists()
+    assert question.likert_scale_choices.count() == 5
+
+
+@pytest.mark.django_db
 def test_switch_open_question_to_likert_removes_open_answers(
     user,
     apiclient,

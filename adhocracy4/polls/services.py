@@ -248,6 +248,35 @@ class PollUpdateService:
             q_type = self._resolve_question_type(q_data, existing_question)
             self._validate_likert_question(q_data, q_type, existing_question, q_error)
 
+            if (
+                existing_question
+                and existing_question.question_type == Question.QuestionType.LIKERT
+                and q_type == Question.QuestionType.LIKERT
+                and choices is not None
+                and not _as_bool(q_data.get("reset_answers"))
+            ):
+                submitted_choice_ids = {
+                    choice_id
+                    for choice_id in (
+                        _choice_id(choice.get("id"))
+                        for choice in choices
+                        if choice.get("id") is not None
+                    )
+                    if isinstance(choice_id, int)
+                }
+                if (
+                    existing_question.choices.filter(votes__isnull=False)
+                    .exclude(id__in=submitted_choice_ids)
+                    .exists()
+                ):
+                    q_error.setdefault("choices", []).append(
+                        _(
+                            "Removing answer options with existing answers "
+                            "will delete them. Please confirm the reset."
+                        )
+                    )
+                    q_error["reset_required"] = [_("Please confirm the reset.")]
+
             if q_type != Question.QuestionType.LIKERT:
                 choices = q_data.get("choices")
                 if choices and any(

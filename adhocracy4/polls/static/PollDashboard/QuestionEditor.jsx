@@ -34,6 +34,10 @@ const TRANSLATED = {
     'Item %(number)s · highest level of support'
   ),
   noAnswer: django.gettext('No answer'),
+  removeNoAnswerWarning: django.gettext(
+    'Removing this answer option will delete existing answers.'
+  ),
+  removeAnswerOption: django.gettext('Remove answer option'),
   clearText: django.gettext('Clear text'),
   typeWarning: django.gettext(
     'Changing the answer type may delete existing answers to this question.'
@@ -330,6 +334,28 @@ export const QuestionEditor = (props) => {
         </button>
         {renderExplanationToggle()}
       </div>
+
+      {props.pendingNoAnswerRemoval && (
+        <div className="poll-management__type-warning" role="alert">
+          <p>{TRANSLATED.removeNoAnswerWarning}</p>
+          <div className="poll-management__buttons">
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={props.onConfirmNoAnswerRemoval}
+            >
+              {TRANSLATED.removeAnswerOption}
+            </button>
+            <button
+              type="button"
+              className="btn poll-management__btn"
+              onClick={props.onCancelNoAnswerRemoval}
+            >
+              {TRANSLATED.cancel}
+            </button>
+          </div>
+        </div>
+      )}
 
       {renderConfidentialCheckbox()}
     </div>

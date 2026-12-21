@@ -38,7 +38,7 @@ const TRANSLATED = {
   loadFailed: django.gettext('The poll could not be loaded. Please try again.'),
   retry: django.gettext('Retry'),
   resetWarning: django.gettext(
-    'This question already has answers. Changing the type will delete them.'
+    'This question already has answers. Saving this change will delete existing answers.'
   ),
   resetAndSave: django.gettext('Reset answers and save'),
   cancel: django.gettext('Cancel')
@@ -101,6 +101,7 @@ export const PollManagement = (props) => {
   const [loadFailed, setLoadFailed] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [pendingTypeChange, setPendingTypeChange] = useState(null)
+  const [pendingNoAnswerRemoval, setPendingNoAnswerRemoval] = useState(null)
   const [pendingReset, setPendingReset] = useState(null)
   const focusErrorRef = useRef(false)
   const scrollToEditorRef = useRef(false)
@@ -130,6 +131,7 @@ export const PollManagement = (props) => {
       setAllowUnregisteredUsers(result.allow_unregistered_users)
       setHideResultsUntilFinished(result.hide_results_until_finished)
       setMultistep(result.presentation_mode !== 'longform')
+      setPendingNoAnswerRemoval(null)
       setLoaded(true)
       setAlert(null)
     }).fail(() => {
@@ -235,6 +237,7 @@ export const PollManagement = (props) => {
   }
 
   const handleEdit = (key) => {
+    setPendingNoAnswerRemoval(null)
     // clicking the row again collapses it, keeping the local edits
     if (key === expandedKey) {
       setExpandedKey(null)
@@ -279,6 +282,7 @@ export const PollManagement = (props) => {
       setExpandedKey(null)
     }
     delete removedNoAnswerChoicesRef.current[questions[index].key]
+    setPendingNoAnswerRemoval(null)
     setQuestions((prev) => prev.filter((_, i) => i !== index))
     markDirty()
     setErrors([])
@@ -326,6 +330,7 @@ export const PollManagement = (props) => {
       }
     }))
     setPendingTypeChange(null)
+    setPendingNoAnswerRemoval(null)
     markDirty()
     setErrors([])
   }
@@ -362,32 +367,48 @@ export const PollManagement = (props) => {
     setPendingTypeChange(null)
   }
 
+  const removeNoAnswerOption = (questionIndex, resetAnswers) => {
+    const question = questions[questionIndex]
+    if (!question) return
+    const noAnswerChoice = question.choices.find(
+      (choice) => choice.is_likert_no_answer
+    )
+    if (noAnswerChoice?.id) {
+      removedNoAnswerChoicesRef.current[question.key] = noAnswerChoice
+    }
+    setQuestions((prev) => prev.map((item, i) => {
+      if (i !== questionIndex) return item
+      return {
+        ...item,
+        reset_answers: Boolean(item.reset_answers || resetAnswers),
+        choices: item.choices.filter(
+          (choice) => !choice.is_likert_no_answer
+        )
+      }
+    }))
+    markDirty()
+  }
+
   const handleNoAnswerToggle = () => {
     const question = questions[expandedIndex]
     if (!question) return
     const noAnswerChoice = question.choices.find(
       (choice) => choice.is_likert_no_answer
     )
-    let savedChoice = null
     if (noAnswerChoice) {
-      if (noAnswerChoice.id) {
-        removedNoAnswerChoicesRef.current[question.key] = noAnswerChoice
+      if (noAnswerChoice.id && questionHasAnswers(question)) {
+        setPendingNoAnswerRemoval({ questionKey: question.key })
+        return
       }
-    } else {
-      savedChoice = removedNoAnswerChoicesRef.current[question.key]
-      delete removedNoAnswerChoicesRef.current[question.key]
+      removeNoAnswerOption(expandedIndex, false)
+      return
     }
 
+    const savedChoice = removedNoAnswerChoicesRef.current[question.key]
+    delete removedNoAnswerChoicesRef.current[question.key]
+    setPendingNoAnswerRemoval(null)
     setQuestions((prev) => prev.map((item, i) => {
       if (i !== expandedIndex) return item
-      if (noAnswerChoice) {
-        return {
-          ...item,
-          choices: item.choices.filter(
-            (choice) => !choice.is_likert_no_answer
-          )
-        }
-      }
       return {
         ...item,
         choices: [
@@ -398,6 +419,21 @@ export const PollManagement = (props) => {
       }
     }))
     markDirty()
+  }
+
+  const handleConfirmNoAnswerRemoval = () => {
+    if (!pendingNoAnswerRemoval) return
+    const index = questions.findIndex(
+      (question) => question.key === pendingNoAnswerRemoval.questionKey
+    )
+    if (index !== -1) {
+      removeNoAnswerOption(index, true)
+    }
+    setPendingNoAnswerRemoval(null)
+  }
+
+  const handleCancelNoAnswerRemoval = () => {
+    setPendingNoAnswerRemoval(null)
   }
 
   const handleDragStart = (index) => setDragIndex(index)
@@ -813,9 +849,16 @@ export const PollManagement = (props) => {
                       ? pendingTypeChange
                       : null
                   }
+                  pendingNoAnswerRemoval={
+                    pendingNoAnswerRemoval?.questionKey === question.key
+                      ? pendingNoAnswerRemoval
+                      : null
+                  }
                   onTypeChange={handleTypeChange}
                   onConfirmTypeChange={handleConfirmTypeChange}
                   onCancelTypeChange={handleCancelTypeChange}
+                  onConfirmNoAnswerRemoval={handleConfirmNoAnswerRemoval}
+                  onCancelNoAnswerRemoval={handleCancelNoAnswerRemoval}
                   onNoAnswerToggle={handleNoAnswerToggle}
                   onLabelChange={(label) => updateQuestion(index, { label })}
                   onHelpTextChange={(helpText) => updateQuestion(index, { help_text: helpText })}
