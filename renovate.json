@@ -93,17 +93,6 @@
       "groupSlug": "major-frontend-tooling"
     },
     {
-      "description": "Hold django-polymorphic until coordinated adhocracy4 and project migrations",
-      "matchPackageNames": [
-        "django-polymorphic"
-      ],
-      "matchUpdateTypes": [
-        "major",
-        "minor"
-      ],
-      "enabled": false
-    },
-    {
       "description": "Hold python-dateutil major updates until celery supports v4",
       "matchPackageNames": [
         "python-dateutil"
