@@ -80,48 +80,43 @@ describe('<PollResults> Likert', () => {
     ]
   }
 
-  test('shows answer counts without percentages, summary cards or bar chart', () => {
+  test('shows numbered scale rows with percentages and fill bars', () => {
     const { container } = render(<PollResults question={question} />)
 
-    expect(screen.queryByText('%')).not.toBeInTheDocument()
+    const items = Array.from(
+      container.querySelectorAll('.poll-likert-result__item')
+    )
+    expect(items).toHaveLength(5)
+
+    const expected = [
+      ['1', 'Strongly disagree', '20%'],
+      ['2', 'Disagree', '10%'],
+      ['3', 'Neither agree nor disagree', '10%'],
+      ['4', 'Agree', '20%'],
+      ['5', 'Strongly agree', '40%']
+    ]
+
+    expected.forEach(([number, label, percentage], index) => {
+      expect(items[index].querySelector('.poll-likert-result__number')).toHaveTextContent(number)
+      expect(items[index].querySelector('.poll-likert-result__label')).toHaveTextContent(label)
+      expect(items[index].querySelector('.poll-likert-result__value')).toHaveTextContent(percentage)
+      expect(items[index].querySelector('.poll-likert-result__fill')).toHaveStyle({
+        width: percentage
+      })
+    })
+  })
+
+  test('does not render removed summary, details table or no answer rows', () => {
+    const { container } = render(<PollResults question={question} />)
+
     expect(container.querySelector('.poll-likert-result__bar')).not.toBeInTheDocument()
     expect(container.querySelector('.poll-likert-result__summary')).not.toBeInTheDocument()
-    expect(screen.queryByText('Disagreement')).not.toBeInTheDocument()
-    expect(screen.queryByText('Neutral')).not.toBeInTheDocument()
-    expect(screen.queryByText('Agreement')).not.toBeInTheDocument()
-
-    const legendItems = Array.from(
-      container.querySelectorAll('.poll-likert-result__legend-item')
-    )
-    expect(legendItems).toHaveLength(5)
-    expect(legendItems[0]).toHaveTextContent('Strongly disagree')
-    expect(legendItems[0]).toHaveTextContent('10')
-    expect(legendItems[4]).toHaveTextContent('Strongly agree')
-    expect(legendItems[4]).toHaveTextContent('20')
-  })
-
-  test('shows every scale point with count in order in the expandable table', () => {
-    const { container } = render(<PollResults question={question} />)
-    const headers = Array.from(
-      container.querySelectorAll('.poll-likert-result__table thead th')
-    ).map((element) => element.textContent)
-    expect(headers).toEqual(['Scale point', 'Count'])
-    const rows = Array.from(container.querySelectorAll('.poll-likert-result__table tbody tr'))
-    expect(rows).toHaveLength(5)
-    expect(rows[0]).toHaveTextContent('Strongly disagree')
-    expect(rows[0]).toHaveTextContent('10')
-    expect(rows[1]).toHaveTextContent('Disagree')
-    expect(rows[4]).toHaveTextContent('Strongly agree')
-    expect(rows[4]).toHaveTextContent('20')
-  })
-
-  test('shows no answer count separately without percentages', () => {
-    const { container } = render(<PollResults question={question} />)
-
-    expect(screen.getByText('No answer')).toBeInTheDocument()
-    const noAnswer = container.querySelector('.poll-likert-result__no-answer')
-    expect(noAnswer).toHaveTextContent('5')
-    expect(noAnswer).not.toHaveTextContent('%')
+    expect(container.querySelector('.poll-likert-result__details')).not.toBeInTheDocument()
+    expect(container.querySelector('.poll-likert-result__table')).not.toBeInTheDocument()
+    expect(container.querySelector('.poll-likert-result__no-answer')).not.toBeInTheDocument()
+    expect(screen.queryByText('No answer')).not.toBeInTheDocument()
+    expect(screen.queryByText('Show details')).not.toBeInTheDocument()
+    expect(container.querySelector('.a4-muted')).toBeInTheDocument()
   })
 
   test('marks the submitted scale point', () => {
@@ -129,42 +124,48 @@ describe('<PollResults> Likert', () => {
       <PollResults question={{ ...question, userChoices: [13] }} />
     )
 
-    const selectedLegend = container.querySelector(
-      '.poll-likert-result__legend-item--selected'
+    const selectedItems = container.querySelectorAll(
+      '.poll-likert-result__item--selected'
     )
-    expect(selectedLegend).toHaveTextContent('Agree')
-    expect(selectedLegend).toHaveTextContent('Selected')
-
-    const selectedRow = container.querySelector(
-      '.poll-likert-result__row--selected'
-    )
-    expect(selectedRow).toHaveTextContent('Agree')
+    expect(selectedItems).toHaveLength(1)
+    expect(selectedItems[0]).toHaveTextContent('Agree')
+    expect(selectedItems[0]).toHaveTextContent('Selected')
+    expect(selectedItems[0].querySelector('.poll-likert-result__indicator i')).toBeInTheDocument()
   })
 
-  test('leaves every option unmarked when there is no user choice', () => {
-    const { container } = render(
+  test('leaves every option unmarked when there is no user choice or only no answer was chosen', () => {
+    const { container, rerender } = render(
       <PollResults question={{ ...question, userChoices: [] }} />
     )
 
     expect(
-      container.querySelector('.poll-likert-result__legend-item--selected')
+      container.querySelector('.poll-likert-result__item--selected')
     ).not.toBeInTheDocument()
+
+    rerender(<PollResults question={{ ...question, userChoices: [20] }} />)
+
     expect(
-      container.querySelector('.poll-likert-result__row--selected')
-    ).not.toBeInTheDocument()
-    expect(
-      container.querySelector('.poll-likert-result__no-answer--selected')
+      container.querySelector('.poll-likert-result__item--selected')
     ).not.toBeInTheDocument()
   })
 
-  test('marks the no answer option when selected', () => {
+  test('shows zero percent when no scale answers exist', () => {
+    const withoutCounts = {
+      ...question,
+      choices: question.choices.map((choice) => ({ ...choice, count: 0 }))
+    }
     const { container } = render(
-      <PollResults question={{ ...question, userChoices: [20] }} />
+      <PollResults question={withoutCounts} />
     )
 
-    const noAnswer = container.querySelector('.poll-likert-result__no-answer')
-    expect(noAnswer).toHaveClass('poll-likert-result__no-answer--selected')
-    expect(noAnswer).toHaveTextContent('Selected')
+    const values = Array.from(
+      container.querySelectorAll('.poll-likert-result__value')
+    )
+    expect(values).toHaveLength(5)
+    values.forEach((value) => expect(value).toHaveTextContent('0%'))
+    container.querySelectorAll('.poll-likert-result__fill').forEach((fill) => {
+      expect(fill).toHaveStyle({ width: '0%' })
+    })
   })
 
   test('detects Likert from is_likert when questionType is absent', () => {
@@ -174,8 +175,7 @@ describe('<PollResults> Likert', () => {
       <PollResults question={{ ...withoutType, userChoices: [] }} />
     )
 
-    expect(container.querySelector('.poll-likert-result__legend')).toBeInTheDocument()
-    expect(container.querySelector('.poll-likert-result__details')).toBeInTheDocument()
+    expect(container.querySelector('.poll-likert-result__list')).toBeInTheDocument()
   })
 })
 
