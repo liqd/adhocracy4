@@ -8,10 +8,10 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     services:
       postgres:
-        image: postgis/postgis:16-3.5
+        image: postgis/postgis:17-3.5
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -22,19 +22,19 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
-          version: 11.29.1
+          version: 12.30.1
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: '22.x'
+          node-version: '26.x'
           cache: 'pnpm'
       - name: Setup Postgres
         env:
@@ -44,7 +44,7 @@ jobs:
           psql -c 'create database django;' -U postgres
           psql -c 'create database django_test;' -U postgres
       - name: Cache pip packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         env:
           cache-name: cache-pip-packages
         with:
@@ -123,17 +123,17 @@ jobs:
         # React changed the useId format in 19.1, so cover the oldest,
         # the 19.1 format and the latest 19 together.
         react-version: ['19.0.0', '19.1.1', '19']
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
-          version: 11.29.1
+          version: 12.30.1
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: '22.x'
+          node-version: '26.x'
           cache: 'pnpm'
       - name: Install dependencies with React ${{ matrix.react-version }} and react-leaflet 5
         run: |
