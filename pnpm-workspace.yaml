@@ -1,4 +1,5 @@
 allowBuilds:
+  '@parcel/watcher': false
   unrs-resolver: true
 minimumReleaseAgeExclude:
   - globals@17.8.0

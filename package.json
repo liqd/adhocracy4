@@ -16,7 +16,7 @@
   ],
   "dependencies": {
     "@popperjs/core": "2.11.8",
-    "@turf/turf": "7.3.4",
+    "@turf/turf": "7.5.1",
     "@uppy/compressor": "^4.0.0",
     "@uppy/core": "^6.0.0",
     "@uppy/dashboard": "^6.0.0",
@@ -32,8 +32,8 @@
     "lodash.debounce": "4.0.8",
     "maplibregl-mapbox-request-transformer": "0.0.3",
     "react-markdown": "10.1.0",
-    "react-slick": "0.30.3",
-    "shpjs": "6.1.0"
+    "react-slick": "0.31.0",
+    "shpjs": "6.2.0"
   },
   "peerDependencies": {
     "@react-leaflet/core": "^2.1.0 || ^3.0.0",
@@ -47,7 +47,7 @@
     "@babel/preset-react": "7.29.17",
     "@eslint/compat": "^2.1.0",
     "@eslint/js": "9.39.5",
-    "@jest/globals": "30.4.1",
+    "@jest/globals": "30.5.2",
     "@maplibre/maplibre-gl-leaflet": "0.1.4",
     "@react-leaflet/core": "2.1.0",
     "@testing-library/jest-dom": "6.9.1",
