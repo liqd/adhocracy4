@@ -85,6 +85,22 @@ describe('PollLongform', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps submitting clickable until validation rejects unanswered mandatory questions', () => {
+    const onSubmit = jest.fn()
+    render(
+      <PollLongform
+        {...baseProps}
+        questions={[{ ...choiceQuestion, is_mandatory: true }, openQuestion]}
+        onSubmit={onSubmit}
+      />
+    )
+
+    const submit = screen.getByRole('button', { name: 'Submit All' })
+    expect(submit).not.toBeDisabled()
+    fireEvent.click(submit)
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+
   it('disables submitting until the terms of use are accepted', () => {
     render(<PollLongform {...baseProps} useTermsOfUse />)
 
@@ -104,5 +120,62 @@ describe('PollLongform', () => {
 
     expect(screen.getByLabelText('Red')).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Submitting...' })).toBeDisabled()
+  })
+
+  it('scrolls to and focuses the first error after every submit attempt', () => {
+    const scrollIntoView = jest.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    const onSubmit = jest.fn()
+    const errorProps = {
+      ...baseProps,
+      errors: { 1: ['Please answer this question to continue.'] },
+      onSubmit
+    }
+
+    const { rerender } = render(<PollLongform {...baseProps} onSubmit={onSubmit} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Submit All' }))
+    rerender(<PollLongform {...errorProps} />)
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(screen.getByLabelText('Red'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit All' }))
+    expect(scrollIntoView).toHaveBeenCalledTimes(2)
+  })
+
+  it('scrolls to the first errored question in question order', () => {
+    const scrollIntoView = jest.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    const firstQuestion = { ...choiceQuestion, id: 20, label: 'First question' }
+    const secondQuestion = { ...openQuestion, id: 10, label: 'Second question' }
+    const errorProps = {
+      ...baseProps,
+      questions: [firstQuestion, secondQuestion],
+      errors: { 10: ['Required'], 20: ['Required'] }
+    }
+
+    const { rerender } = render(
+      <PollLongform {...baseProps} questions={errorProps.questions} />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Submit All' }))
+    rerender(<PollLongform {...errorProps} />)
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(screen.getByLabelText('Red'))
+  })
+
+  it('waits for pending validation before focusing the first error', () => {
+    const scrollIntoView = jest.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    const props = { ...baseProps }
+
+    const { rerender } = render(<PollLongform {...props} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Submit All' }))
+    rerender(<PollLongform {...props} isLoading />)
+    expect(scrollIntoView).not.toHaveBeenCalled()
+
+    rerender(<PollLongform {...props} errors={{ 1: ['Required'] }} />)
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(screen.getByLabelText('Red'))
   })
 })

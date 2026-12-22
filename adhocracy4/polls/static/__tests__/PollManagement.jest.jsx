@@ -64,6 +64,7 @@ const choiceQuestion = {
   multiple_choice: false,
   is_open: false,
   is_confidential: false,
+  is_mandatory: false,
   choices: [
     { id: 10, label: 'A', is_other_choice: false },
     { id: 11, label: 'B', is_other_choice: false }
@@ -81,6 +82,7 @@ const openQuestion = {
   multiple_choice: false,
   is_open: true,
   is_confidential: false,
+  is_mandatory: false,
   choices: [],
   userChoices: [],
   answers: [],
@@ -163,6 +165,50 @@ describe('PollManagement', () => {
     fireEvent.change(screen.getByRole('textbox', { name: /Question/ }), { target: { value: 'Edited' } })
 
     expect(api.poll.change).not.toHaveBeenCalled()
+  })
+
+  it('saves the mandatory setting of a question', async () => {
+    const { container } = renderManagement()
+    fireEvent.click(await screen.findByText('First question'))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Mandatory question' }))
+
+    // the collapsed row shows the mandatory indicator right away
+    expect(container.querySelector('.poll-management__flag')).toHaveTextContent('Mandatory')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const [payload] = api.poll.change.mock.calls[0]
+    expect(payload.questions[0].is_mandatory).toBe(true)
+    expect(payload.questions[1].is_mandatory).toBe(false)
+  })
+
+  it('replaces the questions heading with the clear mandatory action', async () => {
+    renderManagement()
+    await screen.findByText('First question')
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Questions' })).toHaveClass('a4-sr-only')
+    expect(screen.getByRole('button', { name: 'Remove all mandatory markers' })).toBeDisabled()
+  })
+
+  it('removes all mandatory markers at once', async () => {
+    mockPollData = {
+      ...mockPollData,
+      questions: [
+        { ...choiceQuestion, is_mandatory: true },
+        { ...openQuestion, is_mandatory: true }
+      ]
+    }
+    const { container } = renderManagement()
+    await screen.findByText('First question')
+    expect(container.querySelectorAll('.poll-management__flag')).toHaveLength(2)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove all mandatory markers' }))
+
+    expect(container.querySelectorAll('.poll-management__flag')).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Remove all mandatory markers' })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const [payload] = api.poll.change.mock.calls[0]
+    expect(payload.questions.every((question) => question.is_mandatory === false)).toBe(true)
   })
 
   it('moves the question within the survey with the arrow controls', async () => {
@@ -249,6 +295,7 @@ describe('PollManagement', () => {
       multiple_choice: false,
       is_open: false,
       is_confidential: false,
+      is_mandatory: false,
       choices: [
         { id: 10, label: 'A', is_other_choice: false },
         { id: 11, label: 'B', is_other_choice: false }

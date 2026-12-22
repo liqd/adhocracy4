@@ -7,7 +7,18 @@ const translated = {
   specify: django.gettext('Please specify:')
 }
 
-export const TextareaWithCounter = ({ value, onChange, disabled, error, id, questionType = 'other', required = false }) => {
+export const TextareaWithCounter = ({
+  value,
+  onChange,
+  disabled,
+  error,
+  id,
+  questionType = 'other',
+  required = false,
+  errorField,
+  errorId,
+  showError = true
+}) => {
   // textarea rows and character length based on question type
   const rowSize = questionType === 'open' ? 6 : 3
   const textareaModifier = {
@@ -32,8 +43,14 @@ export const TextareaWithCounter = ({ value, onChange, disabled, error, id, ques
     handleDynamicHeight(e.target)
   }
 
-  // Only add aria-invalid when there's an error for the specific id:
-  const ariaInvalid = error && error[id] && error[id].length > 0 ? 'true' : 'false'
+  const field = errorField || id
+  const hasError = Boolean(error && error[field] && error[field].length > 0)
+  const fieldErrorId = errorId || ('id_error-' + field)
+  const ariaInvalid = hasError ? 'true' : 'false'
+  const describedByIds = [
+    hasError ? fieldErrorId : null,
+    'id_char-count-' + id
+  ].filter(Boolean).join(' ')
 
   return (
     <div id={'textarea-with-counter-' + id} className="a4-textarea-with-counter" role="region" data-testid="textarea-with-counter">
@@ -51,11 +68,13 @@ export const TextareaWithCounter = ({ value, onChange, disabled, error, id, ques
         disabled={disabled}
         aria-invalid={ariaInvalid}
         aria-required={required ? 'true' : undefined}
-        aria-describedby={'id_error-' + id + ' id_char-count-' + id}
+        aria-describedby={describedByIds}
         rows={rowSize}
       />
       <CharCounter value={value} max={maxLength} id={'id_char-count-' + id} />
-      {error && <FormFieldError id={'id_error-' + id} error={error} field={id} role="alert" />}
+      {showError && error && (
+        <FormFieldError id={fieldErrorId} error={error} field={field} role="alert" />
+      )}
     </div>
   )
 }

@@ -23,6 +23,7 @@ const question = {
   multiple_choice: false,
   is_open: false,
   is_confidential: false,
+  is_mandatory: false,
   choices: [
     { id: 10, key: 'c_10', label: 'A', is_other_choice: false },
     { id: 11, key: 'c_11', label: 'B', is_other_choice: false }
@@ -37,6 +38,7 @@ const defaults = {
   onLabelChange: jest.fn(),
   onHelpTextChange: jest.fn(),
   onConfidentialChange: jest.fn(),
+  onMandatoryChange: jest.fn(),
   onMultipleChoiceChange: jest.fn(),
   onOpenChange: jest.fn(),
   onImageChange: jest.fn(),
@@ -192,5 +194,81 @@ describe('QuestionEditor', () => {
     expect(screen.getByRole('button', { name: 'Open Text' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Multiple choice' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByText('Explanation')).toBeInTheDocument()
+  })
+
+  it('renders an unchecked mandatory checkbox by default', () => {
+    render(<QuestionEditor question={question} {...defaults} />)
+    expect(screen.getByRole('checkbox', { name: 'Mandatory question' })).not.toBeChecked()
+  })
+
+  it('shows the mandatory checkbox as checked for mandatory questions', () => {
+    render(<QuestionEditor question={{ ...question, is_mandatory: true }} {...defaults} />)
+    expect(screen.getByRole('checkbox', { name: 'Mandatory question' })).toBeChecked()
+  })
+
+  it('shows the mandatory explanation linked to the checkbox', () => {
+    render(<QuestionEditor question={question} {...defaults} />)
+    const checkbox = screen.getByRole('checkbox', { name: 'Mandatory question' })
+    const help = screen.getByText('Participants must answer this question before submitting.')
+    expect(help).toHaveAttribute('id', 'id_help-q_1-is_mandatory')
+    expect(checkbox.getAttribute('aria-describedby')).toContain('id_help-q_1-is_mandatory')
+  })
+
+  it('renders the confidential checkbox at the bottom after the explanation', () => {
+    render(
+      <QuestionEditor
+        question={{ ...question, help_text: 'because' }}
+        {...defaults}
+      />
+    )
+    const explanation = screen.getByRole('textbox', { name: /Explanation/ })
+    const confidential = screen.getByRole('checkbox', { name: 'Do not display answers publicly' })
+    expect(
+      explanation.compareDocumentPosition(confidential) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
+  it('shows the backend error at the mandatory checkbox', () => {
+    render(
+      <QuestionEditor
+        question={{ ...question, is_mandatory: true }}
+        {...defaults}
+        errors={{ is_mandatory: ['A mandatory question needs at least one answer option.'] }}
+      />
+    )
+    const checkbox = screen.getByRole('checkbox', { name: 'Mandatory question' })
+    expect(checkbox).toHaveAttribute('aria-invalid', 'true')
+    expect(checkbox.getAttribute('aria-describedby')).toContain('id_error-mandatory-q_1')
+    expect(screen.getByRole('alert')).toHaveTextContent('A mandatory question needs at least one answer option.')
+  })
+
+  it('toggles the mandatory setting for all answer types', () => {
+    const onMandatoryChange = jest.fn()
+    const { rerender } = render(
+      <QuestionEditor question={question} {...defaults} onMandatoryChange={onMandatoryChange} />
+    )
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Mandatory question' }))
+    expect(onMandatoryChange).toHaveBeenLastCalledWith(true)
+
+    rerender(
+      <QuestionEditor
+        question={{ ...question, multiple_choice: true }}
+        {...defaults}
+        onMandatoryChange={onMandatoryChange}
+      />
+    )
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Mandatory question' }))
+    expect(onMandatoryChange).toHaveBeenLastCalledWith(true)
+
+    rerender(
+      <QuestionEditor
+        question={{ ...question, is_open: true, choices: [] }}
+        {...defaults}
+        onMandatoryChange={onMandatoryChange}
+      />
+    )
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Mandatory question' }))
+    expect(onMandatoryChange).toHaveBeenCalledTimes(3)
+    expect(onMandatoryChange).toHaveBeenLastCalledWith(true)
   })
 })

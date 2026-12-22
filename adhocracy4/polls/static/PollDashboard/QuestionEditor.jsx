@@ -16,6 +16,8 @@ const TRANSLATED = {
   singleChoice: django.gettext('Single choice'),
   multipleChoice: django.gettext('Multiple choice'),
   confidential: django.gettext('Do not display answers publicly'),
+  mandatory: django.gettext('Mandatory question'),
+  mandatoryHelp: django.gettext('Participants must answer this question before submitting.'),
   answer: django.pgettext('noun', 'Answer'),
   other: django.gettext('Other'),
   remove: django.gettext('remove'),
@@ -80,30 +82,65 @@ export const QuestionEditor = (props) => {
         </div>
       </header>
 
-      <div className="form-group">
-        <label htmlFor={'id_questions-' + question.key + '-name'}>
-          {TRANSLATED.questionLabel}
-          <span
-            role="presentation"
-            title={TRANSLATED.required}
-            className="poll-management__required"
+      <div className="poll-management__question-block">
+        <div className="form-group">
+          <label htmlFor={'id_questions-' + question.key + '-name'}>
+            {TRANSLATED.questionLabel}
+            <span
+              role="presentation"
+              title={TRANSLATED.required}
+              className="poll-management__required"
+            >
+              *
+            </span>
+            {question.id && (
+              <span className="editpoll__help-text"> Id: Q{question.id}</span>
+            )}
+            <textarea
+              id={'id_questions-' + question.key + '-name'}
+              name={'questions-' + question.key + '-name'}
+              value={question.label}
+              onChange={(e) => props.onLabelChange(e.target.value)}
+              aria-invalid={errors.label ? 'true' : 'false'}
+              aria-describedby={errors.label ? 'id_error-' + question.key : undefined}
+              required
+            />
+          </label>
+          <FormFieldError id={'id_error-' + question.key} error={errors} field="label" />
+        </div>
+
+        <div className="form-check poll-management__mandatory">
+          <label
+            className="form-check__label"
+            htmlFor={'id_questions-' + question.key + '-is_mandatory'}
           >
-            *
-          </span>
-          {question.id && (
-            <span className="editpoll__help-text"> Id: Q{question.id}</span>
-          )}
-          <textarea
-            id={'id_questions-' + question.key + '-name'}
-            name={'questions-' + question.key + '-name'}
-            value={question.label}
-            onChange={(e) => props.onLabelChange(e.target.value)}
-            aria-invalid={errors.label ? 'true' : 'false'}
-            aria-describedby={errors.label ? 'id_error-' + question.key : undefined}
-            required
+            <input
+              type="checkbox"
+              id={'id_questions-' + question.key + '-is_mandatory'}
+              name={'questions-' + question.key + '-is_mandatory'}
+              checked={question.is_mandatory || false}
+              onChange={(e) => props.onMandatoryChange(e.target.checked)}
+              aria-invalid={errors.is_mandatory ? 'true' : 'false'}
+              aria-describedby={[
+                'id_help-' + question.key + '-is_mandatory',
+                errors.is_mandatory ? 'id_error-mandatory-' + question.key : null
+              ].filter(Boolean).join(' ')}
+            />
+            {TRANSLATED.mandatory}
+          </label>
+          <p
+            id={'id_help-' + question.key + '-is_mandatory'}
+            className="poll-management__help-text"
+          >
+            {TRANSLATED.mandatoryHelp}
+          </p>
+          <FormFieldError
+            id={'id_error-mandatory-' + question.key}
+            error={errors}
+            field="is_mandatory"
+            role="alert"
           />
-        </label>
-        <FormFieldError id={'id_error-' + question.key} error={errors} field="label" />
+        </div>
       </div>
 
       {questionImagesEnabled && (
@@ -117,23 +154,6 @@ export const QuestionEditor = (props) => {
           onAltTextChange={props.onAltTextChange}
         />
       )}
-
-      <div className="form-check poll-management__confidential">
-        <label
-          className="form-check__label"
-          htmlFor={'id_questions-' + question.key + '-is_confidential'}
-        >
-          <input
-            type="checkbox"
-            id={'id_questions-' + question.key + '-is_confidential'}
-            name={'questions-' + question.key + '-is_confidential'}
-            checked={question.is_confidential || false}
-            onChange={(e) => props.onConfidentialChange(e.target.checked)}
-          />
-          &nbsp;
-          {TRANSLATED.confidential}
-        </label>
-      </div>
 
       <fieldset className="poll-management__answer-type form-fieldset">
         <legend>{TRANSLATED.answerType}</legend>
@@ -337,6 +357,22 @@ export const QuestionEditor = (props) => {
           />
         </div>
       )}
+
+      <div className="form-check poll-management__confidential">
+        <label
+          className="form-check__label"
+          htmlFor={'id_questions-' + question.key + '-is_confidential'}
+        >
+          <input
+            type="checkbox"
+            id={'id_questions-' + question.key + '-is_confidential'}
+            name={'questions-' + question.key + '-is_confidential'}
+            checked={question.is_confidential || false}
+            onChange={(e) => props.onConfidentialChange(e.target.checked)}
+          />
+          {TRANSLATED.confidential}
+        </label>
+      </div>
     </section>
   )
 }
