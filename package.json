@@ -42,6 +42,7 @@
     "react-leaflet": "^4.2.1 || ^5.0.0"
   },
   "devDependencies": {
+    "@babel/core": "8.1.9",
     "@babel/plugin-transform-runtime": "8.1.6",
     "@babel/preset-env": "8.1.5",
     "@babel/preset-react": "8.1.5",
@@ -52,6 +53,7 @@
     "@react-leaflet/core": "3.0.0",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
+    "babel-jest": "30.5.2",
     "eslint": "9.39.5",
     "eslint-plugin-import-x": "4.20.4",
     "eslint-plugin-jest": "28.14.0",

@@ -4,6 +4,7 @@ import django from 'django'
 import { createOrModifyRating } from './rating_api'
 import RatingButton from './RatingButton'
 import config from '../../../static/config'
+import { navigate } from '../../../static/navigation'
 
 const translations = {
   likes: django.gettext('Likes'),
@@ -31,7 +32,7 @@ const RatingBox = ({
   const clickHandler = useCallback(async (number) => {
     if (!authenticatedAs) {
       const redirectId = isComment ? objectId : null
-      window.location.href = getRedirectUrl(redirectId)
+      navigate(getRedirectUrl(redirectId))
     }
 
     if (isReadOnly) {

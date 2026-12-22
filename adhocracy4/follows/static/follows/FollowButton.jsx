@@ -4,6 +4,7 @@ import django from 'django'
 import Alert from '../../../static/Alert'
 import api from '../../../static/api'
 import config from '../../../static/config'
+import { navigate } from '../../../static/navigation'
 
 const notificationSettingsLink = {
   linkStart: '<a href="/account/notification-settings/" target="_blank">',
@@ -70,7 +71,7 @@ export const FollowButton = ({
 
   const toggleFollow = useCallback(() => {
     if (!authenticatedAs) {
-      window.location.href = config.getLoginUrl()
+      navigate(config.getLoginUrl())
       return
     }
 

@@ -3,10 +3,12 @@ import { render, fireEvent, screen } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import { FollowButton } from '../FollowButton'
 import api from '../../../../static/api'
+import { navigate } from '../../../../static/navigation'
 
 // mock api and config, as they rely on network and browser
 jest.mock('../../../../static/config')
 jest.mock('../../../../static/api')
+jest.mock('../../../../static/navigation')
 
 afterEach(() => {
   jest.clearAllMocks()
@@ -49,12 +51,6 @@ test('Test render FollowButton click follow', async () => {
 })
 
 test('Test FollowButton redirect', async () => {
-  // testing the redirect doesn't work and will throw an exception
-  // as we are not in a browser.
-  // workaround: delete location and simply check if href is set
-  // to "correct" url
-  delete window.location
-  window.location = {}
   api.follow.setFollowing({ enabled: false })
   render(<FollowButton authenticatedAs={null} project="test" />)
   const followButton = await screen.findByText('Follow')
@@ -62,7 +58,7 @@ test('Test FollowButton redirect', async () => {
   const followingButton = screen.queryByText('Following')
   expect(followingButton).toBeNull()
   fireEvent.click(followButton)
-  expect(window.location.href).toBe('/mock-url')
+  expect(navigate).toHaveBeenCalledWith('/mock-url')
   expect(api.follow.change).not.toHaveBeenCalled()
   expect(api.follow.get).not.toHaveBeenCalled()
 })

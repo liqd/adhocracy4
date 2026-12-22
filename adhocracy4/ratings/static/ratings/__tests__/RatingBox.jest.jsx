@@ -2,6 +2,7 @@ import React from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import RatingBox from '../RatingBox'
 import { createOrModifyRating } from '../rating_api'
+import { navigate } from '../../../../static/navigation'
 
 jest.mock('../../../../static/config', () => {
   return {
@@ -9,6 +10,7 @@ jest.mock('../../../../static/config', () => {
   }
 })
 
+jest.mock('../../../../static/navigation')
 jest.mock('../rating_api')
 
 const getData = ({ pos = 1, neg = 0, id = 2, userRating = null } = {}) => {
@@ -44,23 +46,10 @@ const props = {
 }
 
 describe('RatingBox', () => {
-  const originalWindow = { ...window }
-  const originalLocation = window.location
-
-  beforeAll(() => {
-    delete window.location
-    window.location = { href: '' }
-  })
-
   beforeEach(() => {
     createOrModifyRating.mockClear()
+    navigate.mockClear()
     window.adhocracy4 = { getCurrentPath: jest.fn(() => '') }
-    window.location.href = ''
-  })
-
-  afterAll(() => {
-    window.location = originalLocation
-    Object.assign(window, originalWindow)
   })
 
   test('component renders', () => {
@@ -92,7 +81,7 @@ describe('RatingBox', () => {
     const button = screen.getByRole('button', { name: /1 like/i })
     fireEvent.click(button)
 
-    await waitFor(() => expect(window.location.href).toEqual('/login'))
+    expect(navigate).toHaveBeenCalledWith('/login')
   })
 
   test('redirects when not logged in and readonly', async () => {
@@ -101,7 +90,7 @@ describe('RatingBox', () => {
     const button = screen.getByRole('button', { name: /1 like/i })
     fireEvent.click(button)
 
-    await waitFor(() => expect(window.location.href).toEqual('/login'))
+    expect(navigate).toHaveBeenCalledWith('/login')
   })
 
   test('redirects to login and specific comment in next parameter', async () => {
@@ -119,9 +108,7 @@ describe('RatingBox', () => {
     expect(button).toBeInTheDocument()
     fireEvent.click(button)
 
-    await waitFor(() => {
-      expect(window.location.href).toEqual('/login%3Fcomment%3D2')
-    })
+    expect(navigate).toHaveBeenCalledWith('/login%3Fcomment%3D2')
   })
 })
 

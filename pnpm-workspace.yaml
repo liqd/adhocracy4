@@ -6,4 +6,5 @@ minimumReleaseAgeExclude:
 onlyBuiltDependencies:
   - husky
 overrides:
+  '@babel/core': 8.1.9
   brace-expansion: ">=5.0.8"
