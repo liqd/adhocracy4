@@ -18,17 +18,17 @@ importers:
         specifier: 7.3.4
         version: 7.3.4
       '@uppy/compressor':
-        specifier: ^3.1.0
-        version: 3.1.0(@uppy/core@5.2.0)
+        specifier: ^4.0.0
+        version: 4.0.1(@uppy/core@6.0.1)
       '@uppy/core':
-        specifier: ^5.2.0
-        version: 5.2.0
+        specifier: ^6.0.0
+        version: 6.0.1
       '@uppy/dashboard':
-        specifier: ^5.1.1
-        version: 5.1.1(@uppy/core@5.2.0)
+        specifier: ^6.0.0
+        version: 6.0.4(@uppy/core@6.0.1)
       '@uppy/image-editor':
-        specifier: ^4.2.0
-        version: 4.2.0(@uppy/core@5.2.0)
+        specifier: ^5.0.0
+        version: 5.0.2(@uppy/core@6.0.1)
       '@uppy/locales':
         specifier: ^5.1.1
         version: 5.2.0
@@ -39,8 +39,8 @@ importers:
         specifier: 3.1.1
         version: 3.1.1
       jquery:
-        specifier: 3.7.1
-        version: 3.7.1
+        specifier: 4.1.0
+        version: 4.1.0
       js-cookie:
         specifier: 3.0.8
         version: 3.0.8
@@ -60,8 +60,8 @@ importers:
         specifier: 0.0.3
         version: 0.0.3
       react-markdown:
-        specifier: 9.1.0
-        version: 9.1.0(@types/react@19.2.17)(react@18.3.1)
+        specifier: 10.1.0
+        version: 10.1.0(@types/react@19.2.17)(react@18.3.1)
       react-slick:
         specifier: 0.30.3
         version: 0.30.3(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -1118,9 +1118,6 @@ packages:
     resolution: {integrity: sha512-HqmEUIGRJ5fSXchkVgR5F7qn48bDBzv0kWj/Kfu5e6uci4UlEeng4331LnBkWffb++Ei3FOVLxo8JJWMFBDMeQ==}
     engines: {node: '>= 10'}
 
-  '@transloadit/prettier-bytes@0.3.5':
-    resolution: {integrity: sha512-xF4A3d/ZyX2LJWeQZREZQw+qFX4TGQ8bGVP97OLRt6sPO6T0TNHBFTuRHOJh7RNmYOBmQ9MHxpolD9bXihpuVA==}
-
   '@transloadit/prettier-bytes@2.0.0':
     resolution: {integrity: sha512-GYzxSL3y9XlhwamBLkHT1y2jFrRsHkZZ1jNctn8NeMNyTtIbMK1Qf0f1koHkDdW+MwOUowCmpm8zP6ZpQ36G5w==}
     engines: {node: '>=22'}
@@ -1856,45 +1853,31 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@uppy/compressor@3.1.0':
-    resolution: {integrity: sha512-EPCU1j/hvey05/ePPzuqaF7p4fORsc3PNvRGDXrT5fiZv0FCAufY5GZf4OUAiKNHkL59wwxAgMySOTJq7WBZtA==}
+  '@uppy/compressor@4.0.1':
+    resolution: {integrity: sha512-gGRPGgqeEK/pN22AgKSJpdj783eBAEjMJvxo9SCoY/9vjrDJURAn5AYDXHfhkKarwwQ86NtsaCnhc6zJ1gChFw==}
     peerDependencies:
-      '@uppy/core': ^5.2.0
-
-  '@uppy/core@5.2.0':
-    resolution: {integrity: sha512-uvfNyz4cnaplt7LYJmEZHuqOuav0tKp4a9WKJIaH6iIj7XiqYvS2J5SEByexAlUFlzefOAyjzj4Ja2dd/8aMrw==}
+      '@uppy/core': ^6.3.0
 
   '@uppy/core@6.0.1':
     resolution: {integrity: sha512-H+v4tOBPYY8Cf0JWoGa3+JPTl9Of8SBaVUH5TNwGgynncTWrQtuyGK91hv9wOjm0SFds3X5psPx1ArhngdSrBg==}
 
-  '@uppy/dashboard@5.1.1':
-    resolution: {integrity: sha512-6H/xVvhhdfwp1+FRMp2C+tudyaedqD5+LMDB8Iw20k9+QCL1eGzOh4wXm6MCqJtNfQ1tLaprGMG1jlo7yS/uyw==}
+  '@uppy/dashboard@6.0.4':
+    resolution: {integrity: sha512-bUQUYtoVsfTb7KV68iLhq+ERfs4AjaoUKYZ67zHl04aGkoVQc2g/sF3kI4jLtyOlYgesZD4JqgANobUH3i1JbQ==}
     peerDependencies:
-      '@uppy/core': ^5.2.0
+      '@uppy/core': ^6.4.0
 
-  '@uppy/image-editor@4.2.0':
-    resolution: {integrity: sha512-7Mn40hQMEwy9lufXYfNhSDuY24LUUSSmumXEoivGgUnXsNgcmppyzVjY94/Q6S6yX7Bg3L/sMvayjPXhYwt64A==}
+  '@uppy/image-editor@5.0.2':
+    resolution: {integrity: sha512-Np8jpmM04m8IPfNsOqoPjyEKKZLsh3ENN7CZwWedC9j5zW3Awip8yqckb/Aiz41ZZtlSEXYC5tn8x8ToVHqbvg==}
     peerDependencies:
-      '@uppy/core': ^5.2.0
+      '@uppy/core': ^6.4.0
 
   '@uppy/locales@5.2.0':
     resolution: {integrity: sha512-nW+jrrljbVVBRmYhfUBn5eU7rQV27/NkgJyo7VB+G3OHCaG4EhWoGcGrF5qu/apHkaQx+3a+jKwCueAuzff6Fw==}
 
-  '@uppy/provider-views@5.2.2':
-    resolution: {integrity: sha512-NAazIJ5sjrAc6++CeJ/u9dB5gDaaAOLHrYeEmWs/HqLlftlIinRZOybnyzJRXwI8jWI/FK5moluzt2HXu6dPQQ==}
+  '@uppy/thumbnail-generator@6.0.3':
+    resolution: {integrity: sha512-MPb0b+GLxTSSeTT30og4YACrv+w7nosBFW8jREIuNpgIyuPSlUiHwuWwo9z8K9J/cpKbluwREGSD7Rh9VsyfZA==}
     peerDependencies:
-      '@uppy/core': ^5.2.0
-
-  '@uppy/store-default@5.0.0':
-    resolution: {integrity: sha512-hQtCSQ1yGiaval/wVYUWquYGDJ+bpQ7e4FhUUAsRQz1x1K+o7NBtjfp63O9I4Ks1WRoKunpkarZ+as09l02cPw==}
-
-  '@uppy/thumbnail-generator@5.1.0':
-    resolution: {integrity: sha512-QAKJHHkMrD/30GOyUb5U9HyJ7Ie3jiMLp4pVdw27PoA4pNV7fDQz0tyDeRPj2H+BWPEB1NsTSSfHI2pjHNI+OQ==}
-    peerDependencies:
-      '@uppy/core': ^5.2.0
-
-  '@uppy/utils@7.2.0':
-    resolution: {integrity: sha512-6lC246qszMv6bTyl/+QyHwrudgeguWkA94ME1wHn+a6uRAvmtAEaUManIfGqTJfoKvWAiCJqdJPl5xRJjhAloQ==}
+      '@uppy/core': ^6.4.0
 
   abab@2.0.6:
     resolution: {integrity: sha512-j2afSsaIENvHZN2B8GOpF566vZ5WVk5opAiMTvWgaQT8DkbOqsTfvNAvHoRGU2zzP8cPoqys+xHTRDWW8L+/BA==}
@@ -2634,9 +2617,6 @@ packages:
     resolution: {integrity: sha512-VyhnebXciFV2DESc+p6B+y0LjSm0krU4OgJN44qFAhBY0TJ+1V61tYD2+wHusZ6F9n5K+vl8k0sTy7PEfV4qpg==}
     engines: {node: '>=16.17'}
 
-  exifr@7.1.3:
-    resolution: {integrity: sha512-g/aje2noHivrRSLbAUtBPWFbxKdKhgj/xr1vATDdUXPOFYJlQ62Ft0oy+72V6XLIpDJfHs6gXLbBLAolqOXYRw==}
-
   exit@0.1.2:
     resolution: {integrity: sha512-Zk/eNKV2zbjpKzrsQ+n1G6poVbErQxJ0LBOJXaKZ1EViLzH+hrLu9cdXI4zw9dBQJslwBEpbQ2P1oS7nDxs6jQ==}
     engines: {node: '>= 0.8.0'}
@@ -3310,8 +3290,8 @@ packages:
       node-notifier:
         optional: true
 
-  jquery@3.7.1:
-    resolution: {integrity: sha512-m4avr8yL8kmFN8psrbFFFmB/If14iN5o9nw/NgnnM+kybDJpRsAynV2BsfpTYrTRysYUdADVD7CkUUizgkpLfg==}
+  jquery@4.1.0:
+    resolution: {integrity: sha512-tnN2N83S+xD3yhmdBP4nnJ1XOO0Fl586rG23FA5h/JAe8XN3W9a1zGwDMltBptn+UpcqEKicnO61+jQ0EiF2fw==}
 
   js-cookie@3.0.8:
     resolution: {integrity: sha512-yeJd4aNAdYZQjaon2bpD/Gb0B/omw7HQOsynXXcOiWVCacbBcPlgn8S/d1X6blFSaHao7ozqtW7NZW19xpCtIw==}
@@ -3397,7 +3377,7 @@ packages:
     resolution: {integrity: sha512-rsQ6saQO5ST5Aj6XRFylr5zvarWgzWnrg46zQ1MEOEIHsppdC/8hnN8qMoFvACsPvTioAuysya/TVtog15tyAQ==}
 
   leaflet.markercluster@https://codeload.github.com/liqd/Leaflet.markercluster/tar.gz/88919e61849389e92559b03380674eca63df193d:
-    resolution: {gitHosted: true, tarball: https://codeload.github.com/liqd/Leaflet.markercluster/tar.gz/88919e61849389e92559b03380674eca63df193d}
+    resolution: {gitHosted: true, integrity: sha512-wXPEBVhHBr4JBdwCYFGpZ9z7gP9sWJndZ1jSbAgbL9IdkwKBljhdLzuBXJ4DRyUJqh9O1m3w3xZOatuzr7XAAw==, tarball: https://codeload.github.com/liqd/Leaflet.markercluster/tar.gz/88919e61849389e92559b03380674eca63df193d}
     version: 1.5.4
     peerDependencies:
       leaflet: ^1.3.1
@@ -3634,6 +3614,11 @@ packages:
     engines: {node: ^18 || >=20}
     hasBin: true
 
+  nanoid@6.0.2:
+    resolution: {integrity: sha512-hIvVOb9Qr1p/9CNNLOe0OlWvgx/ziTsVwKN/GDSsuArN2K0wDiafP3s0SWmsm7o2BdnyS8Z9Z64NFBUbn6ziBg==}
+    engines: {node: ^22 || ^24 || >=26}
+    hasBin: true
+
   napi-postinstall@0.3.8:
     resolution: {integrity: sha512-dHbDC5V1g/EI8OLEtL4Iuwbu0fgzmyykxenn2KnlsX9XdhTXL3gWnfbbP+ab+oUcgV6CFpb8QGyQt/ZXA0UXig==}
     engines: {node: ^12.20.0 || ^14.18.0 || >=16.0.0}
@@ -3735,10 +3720,6 @@ packages:
     resolution: {integrity: sha512-LaNjtRWUBY++zB5nE/NwcaoMylSPk+S+ZHNB1TzdbMJMny6dynpAGt7X/tl/QYq3TIeE6nxHppbo2LGymrG5Pw==}
     engines: {node: '>=10'}
 
-  p-queue@8.1.1:
-    resolution: {integrity: sha512-aNZ+VfjobsWryoiPnEApGGmf5WmNsCo9xu8dfaYamG5qaLP7ClhLN6NgsFe6SwJ2UbLEBK5dv9x8Mn5+RVhMWQ==}
-    engines: {node: '>=18'}
-
   p-queue@9.3.3:
     resolution: {integrity: sha512-NXAOdnEe5FsZJfT4oK84lE1Y5cFFdWlRuOo5tww8DyNMxyRXwn39fIkUtNLKppcPC+UYU/bXujNCUGDv01y7CA==}
     engines: {node: '>=20'}
@@ -3746,10 +3727,6 @@ packages:
   p-retry@6.2.1:
     resolution: {integrity: sha512-hEt02O4hUct5wtwg4H4KcWgDdm+l1bOaEy/hWzd8xtXB9BqxTWBBhb+2ImAtH4Cv4rPjV76xN3Zumqk3k3AhhQ==}
     engines: {node: '>=16.17'}
-
-  p-timeout@6.1.4:
-    resolution: {integrity: sha512-MyIV3ZA/PmyBN/ud8vV9XzwTrNtR4jFrObymZYnZqMmW0zA8Z17vnT0rBgFE/TlohB+YCHqXMgZzb3Csp49vqg==}
-    engines: {node: '>=14.16'}
 
   p-timeout@7.0.2:
     resolution: {integrity: sha512-prbX4Z3YszrFNgH+MW5Zoeq3baXrMtP/MQnFeET90UB/GtGcGDQ5Usg9OCy6ETjTTntOw1SL2z9fMPUppN3Guw==}
@@ -3871,10 +3848,6 @@ packages:
       geotiff:
         optional: true
 
-  promise-queue@2.2.5:
-    resolution: {integrity: sha512-p/iXrPSVfnqPft24ZdNNLECw/UrtLTpT3jpAAMzl/o5/rDsGCPo3/CQS2611flL6LkoEJ3oQZw7C8Q80ZISXRQ==}
-    engines: {node: '>= 0.8.0'}
-
   prompts@2.4.2:
     resolution: {integrity: sha512-NxNv/kLguCA7p3jE8oL2aEBsrJWgAakBpgmgK6lpPWV+WuOmY6r2/zbAVnP+T8bQlA0nzHXSJSJW0Hq7ylaD2Q==}
     engines: {node: '>= 6'}
@@ -3940,8 +3913,8 @@ packages:
       react: ^18.0.0
       react-dom: ^18.0.0
 
-  react-markdown@9.1.0:
-    resolution: {integrity: sha512-xaijuJB0kzGiUdG7nc2MOMDUDBWPyGAjZtUrow9XxUeua8IqeP+VlIfAZ3bphpcLTnSZXz6z9jcVC/TCwbfgdw==}
+  react-markdown@10.1.0:
+    resolution: {integrity: sha512-qKxVopLT/TyA6BX3Ue5NwabOsAzm0Q7kAPwq6L+wWDwisYs7R8vZ0nRXqq6rkueboxpkjvLGU9fWifiX/ZZFxQ==}
     peerDependencies:
       '@types/react': '>=18'
       react: '>=18'
@@ -5860,8 +5833,6 @@ snapshots:
 
   '@tootallnate/once@2.0.1': {}
 
-  '@transloadit/prettier-bytes@0.3.5': {}
-
   '@transloadit/prettier-bytes@2.0.0': {}
 
   '@turf/along@7.3.4':
@@ -7287,29 +7258,11 @@ snapshots:
   '@unrs/resolver-binding-win32-x64-msvc@1.13.0':
     optional: true
 
-  '@uppy/compressor@3.1.0(@uppy/core@5.2.0)':
+  '@uppy/compressor@4.0.1(@uppy/core@6.0.1)':
     dependencies:
-      '@transloadit/prettier-bytes': 0.3.5
-      '@uppy/core': 5.2.0
-      '@uppy/utils': 7.2.0
+      '@transloadit/prettier-bytes': 2.0.0
+      '@uppy/core': 6.0.1
       compressorjs: 1.3.0
-      preact: 10.29.8
-      promise-queue: 2.2.5
-    transitivePeerDependencies:
-      - preact-render-to-string
-
-  '@uppy/core@5.2.0':
-    dependencies:
-      '@transloadit/prettier-bytes': 0.3.5
-      '@uppy/store-default': 5.0.0
-      '@uppy/utils': 7.2.0
-      lodash: 4.18.1
-      mime-match: 1.0.2
-      namespace-emitter: 2.0.1
-      nanoid: 5.1.16
-      preact: 10.29.8
-    transitivePeerDependencies:
-      - preact-render-to-string
 
   '@uppy/core@6.0.1':
     dependencies:
@@ -7325,25 +7278,22 @@ snapshots:
     transitivePeerDependencies:
       - preact-render-to-string
 
-  '@uppy/dashboard@5.1.1(@uppy/core@5.2.0)':
+  '@uppy/dashboard@6.0.4(@uppy/core@6.0.1)':
     dependencies:
-      '@transloadit/prettier-bytes': 0.3.5
-      '@uppy/core': 5.2.0
-      '@uppy/provider-views': 5.2.2(@uppy/core@5.2.0)
-      '@uppy/thumbnail-generator': 5.1.0(@uppy/core@5.2.0)
-      '@uppy/utils': 7.2.0
+      '@transloadit/prettier-bytes': 2.0.0
+      '@uppy/core': 6.0.1
+      '@uppy/thumbnail-generator': 6.0.3(@uppy/core@6.0.1)
       classnames: 2.5.1
       lodash: 4.18.1
-      nanoid: 5.1.16
+      nanoid: 6.0.2
       preact: 10.29.8
       shallow-equal: 3.1.0
     transitivePeerDependencies:
       - preact-render-to-string
 
-  '@uppy/image-editor@4.2.0(@uppy/core@5.2.0)':
+  '@uppy/image-editor@5.0.2(@uppy/core@6.0.1)':
     dependencies:
-      '@uppy/core': 5.2.0
-      '@uppy/utils': 7.2.0
+      '@uppy/core': 6.0.1
       cropperjs: 1.6.3
       preact: 10.29.8
     transitivePeerDependencies:
@@ -7355,34 +7305,9 @@ snapshots:
     transitivePeerDependencies:
       - preact-render-to-string
 
-  '@uppy/provider-views@5.2.2(@uppy/core@5.2.0)':
+  '@uppy/thumbnail-generator@6.0.3(@uppy/core@6.0.1)':
     dependencies:
-      '@uppy/core': 5.2.0
-      '@uppy/utils': 7.2.0
-      classnames: 2.5.1
-      lodash: 4.18.1
-      nanoid: 5.1.16
-      p-queue: 8.1.1
-      preact: 10.29.8
-    transitivePeerDependencies:
-      - preact-render-to-string
-
-  '@uppy/store-default@5.0.0': {}
-
-  '@uppy/thumbnail-generator@5.1.0(@uppy/core@5.2.0)':
-    dependencies:
-      '@uppy/core': 5.2.0
-      '@uppy/utils': 7.2.0
-      exifr: 7.1.3
-    transitivePeerDependencies:
-      - preact-render-to-string
-
-  '@uppy/utils@7.2.0':
-    dependencies:
-      lodash: 4.18.1
-      preact: 10.29.8
-    transitivePeerDependencies:
-      - preact-render-to-string
+      '@uppy/core': 6.0.1
 
   abab@2.0.6: {}
 
@@ -8279,8 +8204,6 @@ snapshots:
       onetime: 6.0.0
       signal-exit: 4.1.0
       strip-final-newline: 3.0.0
-
-  exifr@7.1.3: {}
 
   exit@0.1.2: {}
 
@@ -9212,7 +9135,7 @@ snapshots:
       - supports-color
       - ts-node
 
-  jquery@3.7.1: {}
+  jquery@4.1.0: {}
 
   js-cookie@3.0.8: {}
 
@@ -9693,6 +9616,8 @@ snapshots:
 
   nanoid@5.1.16: {}
 
+  nanoid@6.0.2: {}
+
   napi-postinstall@0.3.8: {}
 
   natural-compare@1.4.0: {}
@@ -9804,11 +9729,6 @@ snapshots:
     dependencies:
       p-limit: 3.1.0
 
-  p-queue@8.1.1:
-    dependencies:
-      eventemitter3: 5.0.4
-      p-timeout: 6.1.4
-
   p-queue@9.3.3:
     dependencies:
       eventemitter3: 5.0.4
@@ -9819,8 +9739,6 @@ snapshots:
       '@types/retry': 0.12.2
       is-network-error: 1.3.2
       retry: 0.13.1
-
-  p-timeout@6.1.4: {}
 
   p-timeout@7.0.2: {}
 
@@ -9925,8 +9843,6 @@ snapshots:
       mgrs: 1.0.0
       wkt-parser: 1.5.6
 
-  promise-queue@2.2.5: {}
-
   prompts@2.4.2:
     dependencies:
       kleur: 3.0.3
@@ -9987,7 +9903,7 @@ snapshots:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
 
-  react-markdown@9.1.0(@types/react@19.2.17)(react@18.3.1):
+  react-markdown@10.1.0(@types/react@19.2.17)(react@18.3.1):
     dependencies:
       '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
