@@ -299,7 +299,7 @@ class HumanReadablePollExportView(PollExportView):
             scale_number = 0
             for choice in question.choices.all():
                 if choice.is_likert_no_answer:
-                    likert_values[choice.id] = 0
+                    likert_values[choice.id] = str(_("No answer"))
                 else:
                     scale_number += 1
                     likert_values[choice.id] = scale_number
@@ -367,7 +367,14 @@ class HumanReadablePollExportView(PollExportView):
             answered_total = scale_total + no_answer_total
 
             rows.append([question.label, "", "", ""])
-            rows.append([str(_("Scale point")), str(_("Count")), str(_("Share")), ""])
+            rows.append(
+                [
+                    str(_("Scale point")),
+                    str(_("Count")),
+                    str(_("Share of scale answers")),
+                    str(_("Share of all answers")),
+                ]
+            )
             for scale_number, choice in enumerate(scale_choices, start=1):
                 count = self._choice_counts.get(choice.id, 0)
                 share = (count / scale_total * 100) if scale_total else 0
@@ -378,10 +385,10 @@ class HumanReadablePollExportView(PollExportView):
                 )
                 rows.append(
                     [
-                        0,
+                        str(_("No answer")),
                         no_answer_total,
-                        f"{share:.1f} %",
                         "",
+                        f"{share:.1f} %",
                     ]
                 )
             rows.append([str(_("Answered")), answered_total, "", ""])

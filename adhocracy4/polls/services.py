@@ -39,6 +39,21 @@ class PollUpdateService:
     def __init__(self, poll, request):
         self.poll = poll
         self.request = request
+        self._existing_questions_map = None
+
+    def _get_existing_question(self, q_id):
+        if not q_id:
+            return None
+        if self._existing_questions_map is None:
+            self._existing_questions_map = {
+                question.pk: question
+                for question in self.poll.questions.prefetch_related("choices").all()
+            }
+        try:
+            pk = int(q_id)
+        except (TypeError, ValueError):
+            return None
+        return self._existing_questions_map.get(pk)
 
     def update_allow_unregistered(self, validated_data):
         if "allow_unregistered_users" not in validated_data:
@@ -143,11 +158,14 @@ class PollUpdateService:
         choices = q_data.get("choices")
         if choices is None:
             if existing_question:
-                choices = list(
-                    existing_question.choices.values(
-                        "label", "is_likert_no_answer", "is_other_choice"
-                    )
-                )
+                choices = [
+                    {
+                        "label": choice.label,
+                        "is_likert_no_answer": choice.is_likert_no_answer,
+                        "is_other_choice": choice.is_other_choice,
+                    }
+                    for choice in existing_question.choices.all()
+                ]
             else:
                 choices = []
 
@@ -211,20 +229,19 @@ class PollUpdateService:
         question_errors = []
         has_errors = False
         question_images_enabled = getattr(settings, "A4_POLL_QUESTION_IMAGES", True)
+        likert_enabled = getattr(settings, "A4_POLL_ENABLE_LIKERT", False)
 
         for q_data in questions_data:
             q_error = {}
             q_id = q_data.get("id")
-            existing_question = (
-                self.poll.questions.filter(id=q_id).first() if q_id else None
-            )
+            existing_question = self._get_existing_question(q_id)
             if q_id and not existing_question:
                 q_error["id"] = [_("Question does not belong to this poll.")]
 
             choices = q_data.get("choices")
             if choices:
                 existing_choice_ids = (
-                    set(existing_question.choices.values_list("id", flat=True))
+                    {choice.id for choice in existing_question.choices.all()}
                     if existing_question
                     else set()
                 )
@@ -246,6 +263,14 @@ class PollUpdateService:
                         break
 
             q_type = self._resolve_question_type(q_data, existing_question)
+            if (
+                q_type == Question.QuestionType.LIKERT
+                and not likert_enabled
+                and not (existing_question and existing_question.is_likert)
+            ):
+                q_error.setdefault("is_likert", []).append(
+                    _("Likert scale questions are not enabled.")
+                )
             self._validate_likert_question(q_data, q_type, existing_question, q_error)
 
             if (
@@ -359,9 +384,7 @@ class PollUpdateService:
 
         for weight, q_data in enumerate(questions_data):
             q_id = q_data.get("id")
-            existing_question = (
-                self.poll.questions.filter(id=q_id).first() if q_id else None
-            )
+            existing_question = self._get_existing_question(q_id)
             if q_id and not existing_question:
                 nested = [{} for _ in questions_data]
                 nested[weight] = {"id": [_("Question does not belong to this poll.")]}
@@ -427,7 +450,10 @@ class PollUpdateService:
                     nested[weight] = e.detail
                     raise serializers.ValidationError({"questions": nested})
             if not question.is_open and "choices" in q_data:
-                self._update_choices(q_data["choices"], question)
+                existing_choices = (
+                    list(existing_question.choices.all()) if existing_question else []
+                )
+                self._update_choices(q_data["choices"], question, existing_choices)
 
     def send_component_updated_signal(self):
         component = components.modules["polls"]
@@ -474,10 +500,10 @@ class PollUpdateService:
             except DjangoValidationError as e:
                 raise serializers.ValidationError({"image_base64": e.messages})
 
-    def _update_choices(self, choices_data, question_instance):
-        existing_choices = {
-            choice.id: choice for choice in question_instance.choices.all()
-        }
+    def _update_choices(self, choices_data, question_instance, existing_choices=None):
+        if existing_choices is None:
+            existing_choices = list(question_instance.choices.all())
+        existing_choices = {choice.id: choice for choice in existing_choices}
         existing_ids = set(existing_choices)
         keep_ids = {_choice_id(c["id"]) for c in choices_data if c.get("id")}
 

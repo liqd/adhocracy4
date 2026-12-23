@@ -18,6 +18,11 @@ LIKERT_LABELS = [
 ]
 
 
+@pytest.fixture(autouse=True)
+def enable_likert(settings):
+    settings.A4_POLL_ENABLE_LIKERT = True
+
+
 def likert_payload(question=None, no_answer=False, labels=None):
     labels = labels or LIKERT_LABELS
     choices = []
@@ -995,3 +1000,135 @@ def test_likert_rejects_duplicate_string_and_numeric_choice_ids(
     response = update_poll(apiclient, admin, poll, payload)
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+
+@pytest.mark.django_db
+def test_disabled_likert_flag_rejects_new_likert_question(
+    settings, apiclient, admin, poll_factory
+):
+    settings.A4_POLL_ENABLE_LIKERT = False
+    poll = poll_factory()
+    response = update_poll(apiclient, admin, poll, likert_payload())
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "Likert scale questions are not enabled." in str(response.data)
+    assert Question.objects.filter(poll=poll).count() == 0
+
+
+@pytest.mark.django_db
+def test_disabled_likert_flag_rejects_conversion_to_likert(
+    settings, apiclient, admin, poll_factory, question_factory, choice_factory
+):
+    settings.A4_POLL_ENABLE_LIKERT = False
+    poll = poll_factory()
+    question = question_factory(poll=poll)
+    for _ in range(5):
+        choice_factory(question=question)
+
+    payload = likert_payload(question)
+    response = update_poll(apiclient, admin, poll, payload)
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "Likert scale questions are not enabled." in str(response.data)
+    question.refresh_from_db()
+    assert question.is_likert is False
+
+
+@pytest.mark.django_db
+def test_disabled_likert_flag_allows_editing_existing_likert_question(
+    settings,
+    apiclient,
+    admin,
+    poll_factory,
+    likert_question_factory,
+    likert_choice_factory,
+):
+    settings.A4_POLL_ENABLE_LIKERT = False
+    poll = poll_factory()
+    question = likert_question_factory(poll=poll)
+    for index, label in enumerate(LIKERT_LABELS):
+        likert_choice_factory(question=question, label=label, weight=index)
+
+    new_labels = [f"{label} (new)" for label in LIKERT_LABELS]
+    response = update_poll(
+        apiclient, admin, poll, likert_payload(question, labels=new_labels)
+    )
+
+    assert response.status_code == status.HTTP_200_OK, response.data
+    question.refresh_from_db()
+    assert question.is_likert is True
+    assert (
+        list(question.choices.order_by("weight", "id").values_list("label", flat=True))
+        == new_labels
+    )
+
+
+@pytest.mark.django_db
+def test_choice_rejects_multiple_likert_no_answer_options(
+    likert_question_factory, likert_no_answer_choice_factory
+):
+    from django.core.exceptions import ValidationError
+
+    question = likert_question_factory()
+    likert_no_answer_choice_factory(question=question, weight=5)
+    duplicate = Choice(
+        question=question,
+        label="No answer again",
+        is_likert_no_answer=True,
+        weight=6,
+    )
+
+    with pytest.raises(ValidationError) as exc_info:
+        duplicate.save()
+
+    assert "is_likert_no_answer" in exc_info.value.message_dict
+
+
+@pytest.mark.django_db
+def test_validate_questions_loads_existing_questions_and_choices_once(
+    admin,
+    poll_factory,
+    question_factory,
+    choice_factory,
+):
+    from unittest.mock import Mock
+
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from adhocracy4.polls.services import PollUpdateService
+
+    poll = poll_factory()
+    questions = [question_factory(poll=poll) for _ in range(3)]
+    choices = [choice_factory(question=question) for question in questions]
+
+    def payload(question, choice):
+        return {
+            "id": question.pk,
+            "label": question.label,
+            "help_text": "",
+            "questionType": "single",
+            "is_open": False,
+            "multiple_choice": False,
+            "is_confidential": False,
+            "choices": [
+                {
+                    "id": choice.pk,
+                    "label": choice.label,
+                    "is_other_choice": False,
+                }
+            ],
+        }
+
+    one_payload = [payload(questions[0], choices[0])]
+    many_payload = [
+        payload(question, choice) for question, choice in zip(questions, choices)
+    ]
+
+    with CaptureQueriesContext(connection) as one_queries:
+        PollUpdateService(poll, Mock(user=admin)).validate_questions(one_payload)
+    with CaptureQueriesContext(connection) as many_queries:
+        PollUpdateService(poll, Mock(user=admin)).validate_questions(many_payload)
+
+    assert len(one_queries) == 2
+    assert len(many_queries) == len(one_queries)

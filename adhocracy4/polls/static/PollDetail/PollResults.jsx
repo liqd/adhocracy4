@@ -158,12 +158,19 @@ const PollResult = ({ question }) => {
   }
 
   const isLikert = getQuestionType(question) === QUESTION_TYPES.LIKERT
+  const allChoices = question.choices || []
+  const noAnswerChoice = isLikert
+    ? allChoices.find((choice) => choice.is_likert_no_answer)
+    : null
   const choices = isLikert
-    ? (question.choices || []).filter((choice) => !choice.is_likert_no_answer)
-    : (question.choices || [])
-  const totalVotes = isLikert
+    ? allChoices.filter((choice) => !choice.is_likert_no_answer)
+    : allChoices
+  const scaleVotes = isLikert
     ? choices.reduce((sum, choice) => sum + (choice.count ?? 0), 0)
     : (question.totalVoteCount ?? 0)
+  const totalVotes = isLikert
+    ? scaleVotes + (noAnswerChoice?.count ?? 0)
+    : scaleVotes
 
   return (
     <div className="poll poll--result">
@@ -177,7 +184,7 @@ const PollResult = ({ question }) => {
         {/* Non-open questions - reuse ChoiceRow */}
         {!question.is_open && choices.map((choice, index) => {
           const isChosen = (question.userChoices || []).includes(choice.id)
-          const percent = totalVotes === 0 ? 0 : Math.round(((choice.count ?? 0) / totalVotes) * 100)
+          const percent = scaleVotes === 0 ? 0 : Math.round(((choice.count ?? 0) / scaleVotes) * 100)
 
           return (
             <div key={choice.id}>
@@ -203,6 +210,26 @@ const PollResult = ({ question }) => {
             </div>
           )
         })}
+
+        {isLikert && noAnswerChoice && (
+          <div className="poll-likert-result__no-answer">
+            <div className="poll__help-text">
+              {django.gettext('This option is separate from the scale.')}
+            </div>
+            <ChoiceRow
+              choice={noAnswerChoice}
+              checked={(question.userChoices || []).includes(noAnswerChoice.id)}
+              type="radio"
+              isResult
+              percent={
+                totalVotes === 0
+                  ? 0
+                  : Math.round(((noAnswerChoice.count ?? 0) / totalVotes) * 100)
+              }
+              disabled
+            />
+          </div>
+        )}
 
         {/* Open questions */}
         {question.is_open && (question.answers?.length ?? 0) > 0 && (

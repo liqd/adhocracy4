@@ -41,7 +41,10 @@ const TRANSLATED = {
     'This question already has answers. Saving this change will delete existing answers.'
   ),
   resetAndSave: django.gettext('Reset answers and save'),
-  cancel: django.gettext('Cancel')
+  cancel: django.gettext('Cancel'),
+  savedOlder: django.gettext(
+    'Your previous changes were saved, but you have newer unsaved changes. Save again to apply them.'
+  )
 }
 
 const withoutChoiceId = (choice) => {
@@ -118,6 +121,9 @@ export const PollManagement = (props) => {
   const removedNoAnswerChoicesRef = useRef({})
   // Latest questions for async handlers that must not use a stale closure.
   const questionsRef = useRef([])
+  // Pre-destructive state per question, used to undo a change when the server
+  // rejects it with reset_required and the user cancels the reset prompt.
+  const destructiveSnapshotsRef = useRef({})
   // Bumped on every edit so a late save response cannot overwrite newer edits.
   const editRevisionRef = useRef(0)
 
@@ -134,6 +140,7 @@ export const PollManagement = (props) => {
         : [createEmptyQuestion(false)]
       setQuestions(initialQuestions)
       removedNoAnswerChoicesRef.current = {}
+      destructiveSnapshotsRef.current = {}
       setAllowUnregisteredUsers(result.allow_unregistered_users)
       setHideResultsUntilFinished(result.hide_results_until_finished)
       setMultistep(result.presentation_mode !== 'longform')
@@ -288,6 +295,7 @@ export const PollManagement = (props) => {
       setExpandedKey(null)
     }
     delete removedNoAnswerChoicesRef.current[questions[index].key]
+    delete destructiveSnapshotsRef.current[questions[index].key]
     setPendingNoAnswerRemoval(null)
     setQuestions((prev) => prev.filter((_, i) => i !== index))
     markDirty()
@@ -316,7 +324,31 @@ export const PollManagement = (props) => {
       : [createEmptyChoice(), createEmptyChoice()]
   }
 
+  const snapshotDestructiveState = (question) => {
+    if (!question || destructiveSnapshotsRef.current[question.key]) return
+    destructiveSnapshotsRef.current[question.key] = {
+      questionType: question.questionType,
+      is_open: question.is_open,
+      multiple_choice: question.multiple_choice,
+      is_likert: question.is_likert,
+      choices: question.choices,
+      reset_answers: question.reset_answers
+    }
+  }
+
+  const restoreDestructiveSnapshot = (question, snapshot) => ({
+    ...question,
+    questionType: snapshot.questionType,
+    is_open: snapshot.is_open,
+    multiple_choice: snapshot.multiple_choice,
+    is_likert: snapshot.is_likert,
+    choices: snapshot.choices,
+    reset_answers: snapshot.reset_answers,
+    hasResponses: true
+  })
+
   const applyTypeChange = (questionIndex, type) => {
+    snapshotDestructiveState(questions[questionIndex])
     setQuestions((prev) => prev.map((question, i) => {
       if (i !== questionIndex) return question
       const involvesLikert =
@@ -379,6 +411,7 @@ export const PollManagement = (props) => {
     const noAnswerChoice = question.choices.find(
       (choice) => choice.is_likert_no_answer
     )
+    snapshotDestructiveState(question)
     if (noAnswerChoice?.id) {
       removedNoAnswerChoicesRef.current[question.key] = noAnswerChoice
     }
@@ -592,10 +625,17 @@ export const PollManagement = (props) => {
     }
     const submitExpandedIndex = expandedIndex
     const submittedRevision = editRevisionRef.current
+    const submittedSnapshots = { ...destructiveSnapshotsRef.current }
+    const clearSubmittedSnapshots = () => {
+      Object.entries(submittedSnapshots).forEach(([questionKey, snapshot]) => {
+        if (destructiveSnapshotsRef.current[questionKey] === snapshot) {
+          delete destructiveSnapshotsRef.current[questionKey]
+        }
+      })
+    }
 
     api.poll.change(payload, props.pollId)
       .done((response) => {
-        setAlert({ type: 'success', message: TRANSLATED.updated })
         if (props.reloadOnSuccess) updateDashboard()
         // Ignore a response that arrives after further edits: the local state
         // is newer than the saved poll, so it must stay untouched and dirty.
@@ -676,8 +716,12 @@ export const PollManagement = (props) => {
               })
             }
           }))
+          clearSubmittedSnapshots()
+          setAlert({ type: 'info', message: TRANSLATED.savedOlder })
           return
         }
+        clearSubmittedSnapshots()
+        setAlert({ type: 'success', message: TRANSLATED.updated })
         setPendingReset(null)
         const normalized = response.questions.map((question) => ({
           ...normalizeQuestion(question),
@@ -748,7 +792,10 @@ export const PollManagement = (props) => {
                 ? { ...question, hasResponses: true }
                 : question
             )))
-            setPendingReset({ questionKey: resetQuestion.key })
+            setPendingReset({
+              questionKey: resetQuestion.key,
+              snapshot: destructiveSnapshotsRef.current[resetQuestion.key] || null
+            })
             setExpandedKey(resetQuestion.key)
             focusErrorRef.current = false
             setAlert(null)
@@ -756,6 +803,9 @@ export const PollManagement = (props) => {
           }
           // The question was deleted while the save was pending. Keep a visible
           // failure message and do not attach obsolete positional errors.
+          if (resetQuestion) {
+            delete destructiveSnapshotsRef.current[resetQuestion.key]
+          }
           setAlert({ type: 'danger', message: TRANSLATED.updateFailed })
           return
         }
@@ -788,6 +838,7 @@ export const PollManagement = (props) => {
 
   const handleConfirmReset = () => {
     if (!pendingReset) return
+    delete destructiveSnapshotsRef.current[pendingReset.questionKey]
     const nextQuestions = questions.map((question) => (
       question.key === pendingReset.questionKey
         ? { ...question, hasResponses: true, reset_answers: true }
@@ -804,16 +855,27 @@ export const PollManagement = (props) => {
         (question) => question.key === pendingReset.questionKey
       )
       if (index !== -1) {
+        if (pendingReset.snapshot) {
+          setQuestions((prev) => prev.map((question) => (
+            question.key === pendingReset.questionKey
+              ? restoreDestructiveSnapshot(question, pendingReset.snapshot)
+              : question
+          )))
+        }
         setErrors((prev) => {
           const next = [...prev]
           if (next[index]) {
             const cleared = { ...next[index] }
             delete cleared.is_likert
+            delete cleared.choices
             delete cleared.reset_required
             next[index] = cleared
           }
           return next
         })
+      }
+      if (destructiveSnapshotsRef.current[pendingReset.questionKey] === pendingReset.snapshot) {
+        delete destructiveSnapshotsRef.current[pendingReset.questionKey]
       }
     }
     setPendingReset(null)

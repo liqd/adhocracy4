@@ -294,6 +294,18 @@ class Choice(models.Model):
                     )
                 }
             )
+        if self.is_likert_no_answer and self.question.pk:
+            siblings = self.question.choices.filter(is_likert_no_answer=True)
+            if self.pk:
+                siblings = siblings.exclude(pk=self.pk)
+            if siblings.exists():
+                raise ValidationError(
+                    {
+                        "is_likert_no_answer": _(
+                            "A Likert scale can only have one no answer option."
+                        )
+                    }
+                )
         if self.question.is_likert and self.is_other_choice:
             raise ValidationError(
                 {"is_other_choice": _("Likert questions cannot have other choices.")}

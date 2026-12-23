@@ -218,7 +218,6 @@ class PollViewSet(
         votes_data = request.data.get("votes")
         if not isinstance(votes_data, dict):
             raise ParseError(_("Please provide your votes."))
-        self.validate_mandatory_questions(votes_data, int(pk))
 
         creator = None
         content_id = None
@@ -226,25 +225,28 @@ class PollViewSet(
             creator = self.request.user
         else:
             content_id = uuid.uuid4()
-        self.validate_answer_lengths(votes_data)
+        poll_pk = int(pk)
         with transaction.atomic():
             # Lock all questions in a consistent order. This matches the
-            # editor's ordered locks and avoids vote/update deadlocks.
-            question_ids = []
+            # editor's ordered locks and avoids vote/update deadlocks. Mandatory
+            # validation must run after the locks are held, otherwise an editor
+            # can change a question between validation and saving the vote.
+            locked_questions = list(
+                Question.objects.select_for_update()
+                .filter(poll_id=poll_pk)
+                .order_by("id")
+            )
+            locked_by_id = {question.pk: question for question in locked_questions}
+            self.validate_mandatory_questions(votes_data, poll_pk)
+            self.validate_answer_lengths(votes_data)
             for question_id in votes_data:
                 try:
-                    question_ids.append(int(question_id))
+                    question = locked_by_id.get(int(question_id))
                 except (TypeError, ValueError):
-                    continue
-            if question_ids:
-                list(
-                    Question.objects.select_for_update()
-                    .filter(id__in=question_ids, poll_id=int(pk))
-                    .order_by("id")
-                )
-            for question_id in votes_data:
-                question = self.get_question(question_id)
-                validators.question_belongs_to_poll(question, int(pk))
+                    question = None
+                if question is None:
+                    question = self.get_question(question_id)
+                validators.question_belongs_to_poll(question, poll_pk)
                 vote_data = votes_data[question_id]
                 self.save_vote(question, vote_data, creator, content_id)
 

@@ -85,7 +85,7 @@ describe('<PollResults> Likert', () => {
     const items = Array.from(
       container.querySelectorAll('.poll-choice--result')
     )
-    expect(items).toHaveLength(5)
+    expect(items).toHaveLength(6)
     expect(container.querySelectorAll('.poll-choice__number')).toHaveLength(5)
 
     const expected = [
@@ -104,14 +104,20 @@ describe('<PollResults> Likert', () => {
         width: percentage
       })
     })
+    expect(items[5]).toHaveTextContent('No answer')
+    expect(items[5]).toHaveTextContent('9%')
+    expect(items[5].querySelector('.poll-choice__number')).not.toBeInTheDocument()
   })
 
-  test('keeps the Likert no answer option out of the result rows and scale total', () => {
+  test('renders the Likert no answer option separately from the scale', () => {
     const { container } = render(<PollResults question={question} />)
 
-    expect(container.querySelector('.poll-likert-result')).not.toBeInTheDocument()
-    expect(screen.queryByText('No answer')).not.toBeInTheDocument()
-    expect(container.querySelectorAll('.poll-choice--result')).toHaveLength(5)
+    const noAnswerSection = container.querySelector('.poll-likert-result__no-answer')
+    expect(noAnswerSection).toBeInTheDocument()
+    expect(noAnswerSection).toHaveTextContent('No answer')
+    expect(noAnswerSection).toHaveTextContent('9%')
+    expect(noAnswerSection).toHaveTextContent('This option is separate from the scale.')
+    expect(container.querySelectorAll('.poll-choice--result')).toHaveLength(6)
     expect(container.querySelector('.a4-muted')).toBeInTheDocument()
   })
 
@@ -138,9 +144,10 @@ describe('<PollResults> Likert', () => {
 
     rerender(<PollResults question={{ ...question, userChoices: [20] }} />)
 
-    expect(
-      container.querySelector('.poll-choice--checked')
-    ).not.toBeInTheDocument()
+    const checkedItems = container.querySelectorAll('.poll-choice--checked')
+    expect(checkedItems).toHaveLength(1)
+    expect(checkedItems[0]).toHaveTextContent('No answer')
+    expect(checkedItems[0]).toHaveTextContent('Selected')
   })
 
   test('shows zero percent when no scale answers exist', () => {
@@ -155,7 +162,7 @@ describe('<PollResults> Likert', () => {
     const values = Array.from(
       container.querySelectorAll('.poll-choice__percentage')
     )
-    expect(values).toHaveLength(5)
+    expect(values).toHaveLength(6)
     values.forEach((value) => expect(value).toHaveTextContent('0%'))
     container.querySelectorAll('.poll-choice__fill').forEach((fill) => {
       expect(fill).toHaveStyle({ width: '0%' })
@@ -169,7 +176,7 @@ describe('<PollResults> Likert', () => {
       <PollResults question={{ ...withoutType, userChoices: [] }} />
     )
 
-    expect(container.querySelectorAll('.poll-choice--result')).toHaveLength(5)
+    expect(container.querySelectorAll('.poll-choice--result')).toHaveLength(6)
     expect(container.querySelectorAll('.poll-choice__number')).toHaveLength(5)
   })
 })
