@@ -9,6 +9,11 @@ This project (not yet) adheres to [Semantic Versioning](https://semver.org/spec/
 
 ### Added
 
+- polls: add a five point Likert scale question type with editable labels,
+  an optional "No answer" option, readable results and export summaries.
+  The feature is controlled by the new `A4_POLL_ENABLE_LIKERT` setting
+  (disabled by default), which gates the editor option and backend creation or
+  conversion to Likert questions. Existing Likert questions remain editable.
 - captcha: add reusable Cap captcha field, widget and poll component
 - comments_async: allow projects to hide the comment and reply placeholders via `A4_COMMENTS_SHOW_PLACEHOLDER`
 - moderation: add a moderation dashboard for comments and items with

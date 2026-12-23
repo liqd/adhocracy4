@@ -66,6 +66,7 @@ export const ChoiceRow = React.memo(({
   isResult = false,
   review = false,
   percent = null,
+  number = null,
   required = false,
   errorId
 }) => {
@@ -109,6 +110,11 @@ export const ChoiceRow = React.memo(({
           required={required}
           errorId={errorId}
         />
+        {number !== null && (
+          <span className="poll-choice__number" aria-hidden="true">
+            {number}
+          </span>
+        )}
         <span className="poll-choice__label">
           {choice.is_other_choice ? translated.other : choice.label}
         </span>

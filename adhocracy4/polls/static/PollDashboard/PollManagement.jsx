@@ -11,9 +11,13 @@ import { QuestionListItem } from './QuestionListItem'
 import {
   buildQuestionsPayload,
   createEmptyChoice,
+  createEmptyLikertQuestion,
   createEmptyQuestion,
+  createLikertChoice,
+  getQuestionType,
   moveItem,
-  normalizeQuestion
+  normalizeQuestion,
+  QUESTION_TYPES
 } from './utils'
 
 const TRANSLATED = {
@@ -32,12 +36,27 @@ const TRANSLATED = {
   updateFailedStatus: django.gettext('The poll could not be updated (HTTP %(status)s). Please try again.'),
   unsavedChanges: django.gettext('If you leave this page changes you made will not be saved.'),
   loadFailed: django.gettext('The poll could not be loaded. Please try again.'),
-  retry: django.gettext('Retry')
+  retry: django.gettext('Retry'),
+  resetWarning: django.gettext(
+    'This question already has answers. Saving this change will delete existing answers.'
+  ),
+  resetAndSave: django.gettext('Reset answers and save'),
+  cancel: django.gettext('Cancel'),
+  savedOlder: django.gettext(
+    'Your previous changes were saved, but you have newer unsaved changes. Save again to apply them.'
+  )
+}
+
+const withoutChoiceId = (choice) => {
+  const copy = { ...choice }
+  delete copy.id
+  return copy
 }
 
 const hasQuestionErrors = (errors) => {
   if (!errors) return false
   return Object.entries(errors).some(([field, value]) => {
+    if (field === 'reset_required') return false
     if (field === 'choices') {
       return Array.isArray(value) && value.some((choice) => (
         choice && Object.values(choice).some((entry) => (
@@ -53,7 +72,8 @@ const collectErrorMessages = (questionErrors) => {
   const messages = []
   questionErrors.forEach((questionError) => {
     if (!questionError) return
-    Object.values(questionError).forEach((value) => {
+    Object.entries(questionError).forEach(([field, value]) => {
+      if (field === 'reset_required') return
       if (!value) return
       if (Array.isArray(value)) {
         value.forEach((entry) => {
@@ -89,11 +109,27 @@ export const PollManagement = (props) => {
   const [loaded, setLoaded] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
+  const [pendingTypeChange, setPendingTypeChange] = useState(null)
+  const [pendingNoAnswerRemoval, setPendingNoAnswerRemoval] = useState(null)
+  const [pendingReset, setPendingReset] = useState(null)
   const focusErrorRef = useRef(false)
   const scrollToEditorRef = useRef(false)
   const touchDragIndexRef = useRef(null)
+  // Removed no-answer choices kept per question so re-enabling the option
+  // restores the saved choice (and therefore its votes) instead of creating
+  // a new one.
+  const removedNoAnswerChoicesRef = useRef({})
+  // Latest questions for async handlers that must not use a stale closure.
+  const questionsRef = useRef([])
+  // Pre-destructive state per question, used to undo a change when the server
+  // rejects it with reset_required and the user cancels the reset prompt.
+  const destructiveSnapshotsRef = useRef({})
   // Bumped on every edit so a late save response cannot overwrite newer edits.
   const editRevisionRef = useRef(0)
+
+  useEffect(() => {
+    questionsRef.current = questions
+  }, [questions])
 
   useEffect(() => {
     setLoaded(false)
@@ -103,9 +139,12 @@ export const PollManagement = (props) => {
         ? result.questions.map(normalizeQuestion)
         : [createEmptyQuestion(false)]
       setQuestions(initialQuestions)
+      removedNoAnswerChoicesRef.current = {}
+      destructiveSnapshotsRef.current = {}
       setAllowUnregisteredUsers(result.allow_unregistered_users)
       setHideResultsUntilFinished(result.hide_results_until_finished)
       setMultistep(result.presentation_mode !== 'longform')
+      setPendingNoAnswerRemoval(null)
       setLoaded(true)
       setAlert(null)
     }).fail(() => {
@@ -115,6 +154,9 @@ export const PollManagement = (props) => {
   }, [props.pollId, loadAttempt])
 
   const expandedIndex = questions.findIndex((question) => question.key === expandedKey)
+  const pendingResetQuestion = pendingReset
+    ? questions.find((question) => question.key === pendingReset.questionKey)
+    : null
 
   // Native unsaved-changes warning. The global unload_warning.js only arms on
   // native "change" events, so button-only edits (answer type, add/delete,
@@ -208,6 +250,7 @@ export const PollManagement = (props) => {
   }
 
   const handleEdit = (key) => {
+    setPendingNoAnswerRemoval(null)
     // clicking the row again collapses it, keeping the local edits
     if (key === expandedKey) {
       setExpandedKey(null)
@@ -236,6 +279,14 @@ export const PollManagement = (props) => {
     setErrors([])
   }
 
+  const handleLikertAppend = () => {
+    const question = createEmptyLikertQuestion()
+    setQuestions((prev) => [...prev, question])
+    setExpandedKey(question.key)
+    markDirty()
+    setErrors([])
+  }
+
   const handleQuestionDelete = (index) => {
     // The update endpoint ignores an empty question list, so the editor always
     // keeps at least one question to avoid a save that silently does nothing.
@@ -243,32 +294,185 @@ export const PollManagement = (props) => {
     if (questions[index].key === expandedKey) {
       setExpandedKey(null)
     }
+    delete removedNoAnswerChoicesRef.current[questions[index].key]
+    delete destructiveSnapshotsRef.current[questions[index].key]
+    setPendingNoAnswerRemoval(null)
     setQuestions((prev) => prev.filter((_, i) => i !== index))
     markDirty()
     setErrors([])
   }
 
-  // Switching a question to/from the open (free text) type also adjusts the
-  // choices: open questions have none, choice questions need at least two.
-  const handleOpenChange = (isOpen) => {
+  const questionHasAnswers = (question) => Boolean(
+    question.id &&
+    (
+      question.hasResponses ||
+      (question.totalVoteCount || 0) > 0 ||
+      (question.totalAnswerCount || 0) > 0
+    )
+  )
+
+  const choicesForType = (question, type) => {
+    if (type === QUESTION_TYPES.OPEN) return []
+    if (type === QUESTION_TYPES.LIKERT) {
+      return createEmptyLikertQuestion().choices
+    }
+    if (getQuestionType(question) === QUESTION_TYPES.LIKERT) {
+      return [createEmptyChoice(), createEmptyChoice()]
+    }
+    return question.choices.length
+      ? question.choices
+      : [createEmptyChoice(), createEmptyChoice()]
+  }
+
+  const snapshotDestructiveState = (question) => {
+    if (!question || destructiveSnapshotsRef.current[question.key]) return
+    destructiveSnapshotsRef.current[question.key] = {
+      questionType: question.questionType,
+      is_open: question.is_open,
+      multiple_choice: question.multiple_choice,
+      is_likert: question.is_likert,
+      choices: question.choices,
+      reset_answers: question.reset_answers
+    }
+  }
+
+  const restoreDestructiveSnapshot = (question, snapshot) => ({
+    ...question,
+    questionType: snapshot.questionType,
+    is_open: snapshot.is_open,
+    multiple_choice: snapshot.multiple_choice,
+    is_likert: snapshot.is_likert,
+    choices: snapshot.choices,
+    reset_answers: snapshot.reset_answers,
+    hasResponses: true
+  })
+
+  const applyTypeChange = (questionIndex, type) => {
+    snapshotDestructiveState(questions[questionIndex])
     setQuestions((prev) => prev.map((question, i) => {
-      if (i !== expandedIndex || question.is_open === isOpen) return question
-      if (isOpen) {
-        return { ...question, is_open: true, choices: [] }
-      }
+      if (i !== questionIndex) return question
+      const involvesLikert =
+        getQuestionType(question) === QUESTION_TYPES.LIKERT ||
+        type === QUESTION_TYPES.LIKERT
       return {
         ...question,
-        is_open: false,
-        choices: question.choices.length
-          ? question.choices
-          : [createEmptyChoice(), createEmptyChoice()]
+        questionType: type,
+        is_open: type === QUESTION_TYPES.OPEN,
+        multiple_choice: type === QUESTION_TYPES.MULTIPLE,
+        is_likert: type === QUESTION_TYPES.LIKERT,
+        reset_answers: Boolean(
+          question.reset_answers ||
+          (involvesLikert && questionHasAnswers(question))
+        ),
+        choices: choicesForType(question, type)
+      }
+    }))
+    setPendingTypeChange(null)
+    setPendingNoAnswerRemoval(null)
+    markDirty()
+    setErrors([])
+  }
+
+  const handleTypeChange = (type) => {
+    const question = questions[expandedIndex]
+    if (!question || getQuestionType(question) === type) return
+
+    const involvesLikert =
+      getQuestionType(question) === QUESTION_TYPES.LIKERT ||
+      type === QUESTION_TYPES.LIKERT
+
+    if (involvesLikert && questionHasAnswers(question)) {
+      setPendingTypeChange({ questionKey: question.key, type })
+      return
+    }
+
+    applyTypeChange(expandedIndex, type)
+  }
+
+  const handleConfirmTypeChange = () => {
+    if (!pendingTypeChange) return
+    const index = questions.findIndex(
+      (question) => question.key === pendingTypeChange.questionKey
+    )
+    if (index !== -1) {
+      applyTypeChange(index, pendingTypeChange.type)
+    } else {
+      setPendingTypeChange(null)
+    }
+  }
+
+  const handleCancelTypeChange = () => {
+    setPendingTypeChange(null)
+  }
+
+  const removeNoAnswerOption = (questionIndex, resetAnswers) => {
+    const question = questions[questionIndex]
+    if (!question) return
+    const noAnswerChoice = question.choices.find(
+      (choice) => choice.is_likert_no_answer
+    )
+    snapshotDestructiveState(question)
+    if (noAnswerChoice?.id) {
+      removedNoAnswerChoicesRef.current[question.key] = noAnswerChoice
+    }
+    setQuestions((prev) => prev.map((item, i) => {
+      if (i !== questionIndex) return item
+      return {
+        ...item,
+        reset_answers: Boolean(item.reset_answers || resetAnswers),
+        choices: item.choices.filter(
+          (choice) => !choice.is_likert_no_answer
+        )
       }
     }))
     markDirty()
   }
 
-  const handleAnswerTypeChange = (multipleChoice) => {
-    updateQuestion(expandedIndex, { multiple_choice: multipleChoice })
+  const handleNoAnswerToggle = () => {
+    const question = questions[expandedIndex]
+    if (!question) return
+    const noAnswerChoice = question.choices.find(
+      (choice) => choice.is_likert_no_answer
+    )
+    if (noAnswerChoice) {
+      if (noAnswerChoice.id && questionHasAnswers(question)) {
+        setPendingNoAnswerRemoval({ questionKey: question.key })
+        return
+      }
+      removeNoAnswerOption(expandedIndex, false)
+      return
+    }
+
+    const savedChoice = removedNoAnswerChoicesRef.current[question.key]
+    delete removedNoAnswerChoicesRef.current[question.key]
+    setPendingNoAnswerRemoval(null)
+    setQuestions((prev) => prev.map((item, i) => {
+      if (i !== expandedIndex) return item
+      return {
+        ...item,
+        choices: [
+          ...item.choices,
+          savedChoice ||
+            createLikertChoice(django.gettext('No answer'), true)
+        ]
+      }
+    }))
+    markDirty()
+  }
+
+  const handleConfirmNoAnswerRemoval = () => {
+    if (!pendingNoAnswerRemoval) return
+    const index = questions.findIndex(
+      (question) => question.key === pendingNoAnswerRemoval.questionKey
+    )
+    if (index !== -1) {
+      removeNoAnswerOption(index, true)
+    }
+    setPendingNoAnswerRemoval(null)
+  }
+
+  const handleCancelNoAnswerRemoval = () => {
+    setPendingNoAnswerRemoval(null)
   }
 
   const handleDragStart = (index) => setDragIndex(index)
@@ -412,30 +616,119 @@ export const PollManagement = (props) => {
     updateQuestion(expandedIndex, { image_alt_text: altText })
   }
 
-  const handleSubmit = (e) => {
-    e.preventDefault()
-
+  const submitPoll = (questionsToSubmit) => {
     const payload = {
-      questions: buildQuestionsPayload(questions),
+      questions: buildQuestionsPayload(questionsToSubmit),
       allow_unregistered_users: allowUnregisteredUsers,
       hide_results_until_finished: hideResultsUntilFinished,
       presentation_mode: multistep ? 'multistep' : 'longform'
     }
     const submitExpandedIndex = expandedIndex
     const submittedRevision = editRevisionRef.current
+    const submittedSnapshots = { ...destructiveSnapshotsRef.current }
+    const clearSubmittedSnapshots = () => {
+      Object.entries(submittedSnapshots).forEach(([questionKey, snapshot]) => {
+        if (destructiveSnapshotsRef.current[questionKey] === snapshot) {
+          delete destructiveSnapshotsRef.current[questionKey]
+        }
+      })
+    }
 
     api.poll.change(payload, props.pollId)
       .done((response) => {
-        setAlert({ type: 'success', message: TRANSLATED.updated })
         if (props.reloadOnSuccess) updateDashboard()
         // Ignore a response that arrives after further edits: the local state
         // is newer than the saved poll, so it must stay untouched and dirty.
-        if (editRevisionRef.current !== submittedRevision) return
+        if (editRevisionRef.current !== submittedRevision) {
+          // The server consumed the reset authorization and created IDs for the
+          // submitted questions/choices. Merge those IDs into the newer local
+          // edits instead of replacing them, so a later save cannot delete the
+          // saved choices and their votes.
+          const savedByQuestionKey = new Map(
+            questionsToSubmit.map((question, index) => [
+              question.key,
+              response.questions[index]
+            ])
+          )
+          const submittedChoiceKeysByQuestion = new Map(
+            questionsToSubmit.map((question) => [
+              question.key,
+              (question.choices || []).map((choice) => choice.key)
+            ])
+          )
+          const savedChoiceIdsByQuestionKey = new Map(
+            questionsToSubmit.map((question, index) => [
+              question.key,
+              new Set(
+                (response.questions?.[index]?.choices || [])
+                  .map((choice) => choice.id)
+                  .filter((id) => id != null)
+              )
+            ])
+          )
+          Object.entries(removedNoAnswerChoicesRef.current).forEach(
+            ([questionKey, choice]) => {
+              const savedChoiceIds = savedChoiceIdsByQuestionKey.get(questionKey)
+              if (
+                savedChoiceIds &&
+                choice?.id != null &&
+                !savedChoiceIds.has(choice.id)
+              ) {
+                removedNoAnswerChoicesRef.current[questionKey] =
+                  withoutChoiceId(choice)
+              }
+            }
+          )
+          const consumedResetKeys = new Set(
+            questionsToSubmit
+              .filter((question) => question.reset_answers)
+              .map((question) => question.key)
+          )
+          setQuestions((prev) => prev.map((question) => {
+            const savedQuestion = savedByQuestionKey.get(question.key)
+            const submittedChoiceKeys = submittedChoiceKeysByQuestion.get(question.key)
+            if (!savedQuestion || !submittedChoiceKeys) return question
+            const savedIdsByChoiceKey = new Map()
+            submittedChoiceKeys.forEach((choiceKey, index) => {
+              const savedChoice = savedQuestion.choices?.[index]
+              if (choiceKey && savedChoice && savedChoice.id != null) {
+                savedIdsByChoiceKey.set(choiceKey, savedChoice.id)
+              }
+            })
+            const savedChoiceIds = savedChoiceIdsByQuestionKey.get(question.key)
+            return {
+              ...question,
+              id: question.id ?? savedQuestion.id,
+              reset_answers: consumedResetKeys.has(question.key)
+                ? false
+                : question.reset_answers,
+              choices: question.choices.map((choice) => {
+                const savedId = savedIdsByChoiceKey.get(choice.key)
+                if (savedId != null) return { ...choice, id: savedId }
+                if (
+                  savedChoiceIds &&
+                  choice.id != null &&
+                  !savedChoiceIds.has(choice.id)
+                ) {
+                  return withoutChoiceId(choice)
+                }
+                return choice
+              })
+            }
+          }))
+          clearSubmittedSnapshots()
+          setAlert({ type: 'info', message: TRANSLATED.savedOlder })
+          return
+        }
+        clearSubmittedSnapshots()
+        setAlert({ type: 'success', message: TRANSLATED.updated })
+        setPendingReset(null)
         const normalized = response.questions.map((question) => ({
           ...normalizeQuestion(question),
           image_base64: null
         }))
         setQuestions(normalized)
+        removedNoAnswerChoicesRef.current = {}
         setErrors([])
         // Keep the question that was being edited open and bring it back into
         // view instead of collapsing everything and jumping to the top.
@@ -463,12 +756,69 @@ export const PollManagement = (props) => {
         } else if (parsed) {
           messages = collectErrorMessages([parsed])
         }
-        setErrors(questionErrors)
-        const firstErrorIndex = questionErrors.findIndex(hasQuestionErrors)
-        if (firstErrorIndex !== -1 && questions[firstErrorIndex]) {
-          setExpandedKey(questions[firstErrorIndex].key)
+        const storedErrors = questionErrors.map((questionError) => {
+          if (!questionError || !questionError.reset_required) return questionError
+          const rest = { ...questionError }
+          delete rest.reset_required
+          return rest
+        })
+        const errorsByQuestionKey = new Map()
+        questionsToSubmit.forEach((question, index) => {
+          const error = storedErrors[index]
+          if (error && Object.keys(error).length > 0) {
+            errorsByQuestionKey.set(question.key, error)
+          }
+        })
+        const errorsInCurrentOrder = questionsRef.current.map(
+          (question) => errorsByQuestionKey.get(question.key) || {}
+        )
+
+        const resetIndex = questionErrors.findIndex(
+          (error) => error && error.reset_required
+        )
+        if (resetIndex !== -1) {
+          const resetQuestion = questionsToSubmit[resetIndex]
+          const currentQuestion = resetQuestion
+            ? questionsRef.current.find(
+              (question) => question.key === resetQuestion.key
+            )
+            : null
+          if (currentQuestion) {
+            setErrors(errorsInCurrentOrder)
+            // The server is authoritative: refresh the local metadata so later
+            // type changes also ask for confirmation.
+            setQuestions((prev) => prev.map((question) => (
+              question.key === resetQuestion.key
+                ? { ...question, hasResponses: true }
+                : question
+            )))
+            setPendingReset({
+              questionKey: resetQuestion.key,
+              snapshot: destructiveSnapshotsRef.current[resetQuestion.key] || null
+            })
+            setExpandedKey(resetQuestion.key)
+            focusErrorRef.current = false
+            setAlert(null)
+            return
+          }
+          // The question was deleted while the save was pending. Keep a visible
+          // failure message and do not attach obsolete positional errors.
+          if (resetQuestion) {
+            delete destructiveSnapshotsRef.current[resetQuestion.key]
+          }
+          setAlert({ type: 'danger', message: TRANSLATED.updateFailed })
+          return
+        }
+
+        setErrors(errorsInCurrentOrder)
+        const firstErrorQuestion = questionsRef.current.find(
+          (question) => hasQuestionErrors(errorsByQuestionKey.get(question.key))
+        )
+        if (firstErrorQuestion) {
+          setExpandedKey(firstErrorQuestion.key)
           focusErrorRef.current = true
         }
+
         const status = xhr && xhr.status
         let message = messages.join(' ')
         if (!message) {
@@ -478,6 +828,57 @@ export const PollManagement = (props) => {
         }
         setAlert({ type: 'danger', message })
       })
+  }
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    setPendingReset(null)
+    submitPoll(questions)
+  }
+
+  const handleConfirmReset = () => {
+    if (!pendingReset) return
+    delete destructiveSnapshotsRef.current[pendingReset.questionKey]
+    const nextQuestions = questions.map((question) => (
+      question.key === pendingReset.questionKey
+        ? { ...question, hasResponses: true, reset_answers: true }
+        : question
+    ))
+    setQuestions(nextQuestions)
+    setPendingReset(null)
+    submitPoll(nextQuestions)
+  }
+
+  const handleCancelReset = () => {
+    if (pendingReset) {
+      const index = questions.findIndex(
+        (question) => question.key === pendingReset.questionKey
+      )
+      if (index !== -1) {
+        if (pendingReset.snapshot) {
+          setQuestions((prev) => prev.map((question) => (
+            question.key === pendingReset.questionKey
+              ? restoreDestructiveSnapshot(question, pendingReset.snapshot)
+              : question
+          )))
+        }
+        setErrors((prev) => {
+          const next = [...prev]
+          if (next[index]) {
+            const cleared = { ...next[index] }
+            delete cleared.is_likert
+            delete cleared.choices
+            delete cleared.reset_required
+            next[index] = cleared
+          }
+          return next
+        })
+      }
+      if (destructiveSnapshotsRef.current[pendingReset.questionKey] === pendingReset.snapshot) {
+        delete destructiveSnapshotsRef.current[pendingReset.questionKey]
+      }
+    }
+    setPendingReset(null)
   }
 
   if (loadFailed) {
@@ -507,6 +908,8 @@ export const PollManagement = (props) => {
           <AddQuestionDropdown
             onAddMultipleChoice={() => handleQuestionAppend(false, true)}
             onAddOpen={() => handleQuestionAppend(true)}
+            onAddLikert={handleLikertAppend}
+            likertEnabled={props.likertEnabled}
           />
         </div>
 
@@ -540,11 +943,26 @@ export const PollManagement = (props) => {
                   total={questions.length}
                   errors={errors[index] || {}}
                   questionImagesEnabled={Boolean(props.questionImagesEnabled)}
+                  likertEnabled={Boolean(props.likertEnabled)}
+                  pendingTypeChange={
+                    pendingTypeChange?.questionKey === question.key
+                      ? pendingTypeChange
+                      : null
+                  }
+                  pendingNoAnswerRemoval={
+                    pendingNoAnswerRemoval?.questionKey === question.key
+                      ? pendingNoAnswerRemoval
+                      : null
+                  }
+                  onTypeChange={handleTypeChange}
+                  onConfirmTypeChange={handleConfirmTypeChange}
+                  onCancelTypeChange={handleCancelTypeChange}
+                  onConfirmNoAnswerRemoval={handleConfirmNoAnswerRemoval}
+                  onCancelNoAnswerRemoval={handleCancelNoAnswerRemoval}
+                  onNoAnswerToggle={handleNoAnswerToggle}
                   onLabelChange={(label) => updateQuestion(index, { label })}
                   onHelpTextChange={(helpText) => updateQuestion(index, { help_text: helpText })}
                   onConfidentialChange={(value) => updateQuestion(index, { is_confidential: value })}
-                  onMultipleChoiceChange={handleAnswerTypeChange}
-                  onOpenChange={handleOpenChange}
                   onImageChange={handleImageChange}
                   onAltTextChange={handleAltTextChange}
                   onChoiceLabelChange={handleChoiceLabelChange}
@@ -560,10 +978,37 @@ export const PollManagement = (props) => {
 
         <Alert onClick={clearAlert} {...alert} />
 
+        {pendingResetQuestion && (
+          <div className="poll-management__type-warning" role="alert">
+            <p>
+              <strong>{pendingResetQuestion.label}</strong>
+            </p>
+            <p>{TRANSLATED.resetWarning}</p>
+            <div className="poll-management__buttons">
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={handleConfirmReset}
+              >
+                {TRANSLATED.resetAndSave}
+              </button>
+              <button
+                type="button"
+                className="btn poll-management__btn"
+                onClick={handleCancelReset}
+              >
+                {TRANSLATED.cancel}
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="poll-management__footer">
           <AddQuestionDropdown
             onAddMultipleChoice={() => handleQuestionAppend(false, true)}
             onAddOpen={() => handleQuestionAppend(true)}
+            onAddLikert={handleLikertAppend}
+            likertEnabled={props.likertEnabled}
           />
           <button type="submit" className="btn btn--primary">
             {TRANSLATED.save}

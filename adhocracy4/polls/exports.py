@@ -1,3 +1,4 @@
+from collections import Counter
 from collections import defaultdict
 
 from django.contrib.auth import get_user_model
@@ -13,6 +14,15 @@ from adhocracy4.exports import views as export_views
 from adhocracy4.polls import models as poll_models
 
 User = get_user_model()
+
+
+def _safe_worksheet_name(name):
+    """Return a name that xlsxwriter accepts as an Excel worksheet name."""
+    name = str(name)
+    for char in "[]:*?/\\":
+        name = name.replace(char, "-")
+    name = name.strip("'")[:31]
+    return name or "Likert summary"
 
 
 class PollCommentExportView(
@@ -90,6 +100,9 @@ class PollExportView(PermissionRequiredMixin, export_views.BaseItemExportView):
                     vote_id__in=[v.id for v in self._votes]
                 )
             }
+
+            # Count votes per choice for the Likert summary sheet.
+            self._choice_counts = Counter(vote.choice_id for vote in self._votes)
 
             # Build lookup structures including answers
             self._build_lookup_structures()
@@ -280,13 +293,26 @@ class HumanReadablePollExportView(PollExportView):
         return _("Anonymous %(number)s") % {"number": number}
 
     def _choice_answer(self, user_key, question):
+        is_likert = question.question_type == poll_models.Question.QuestionType.LIKERT
+        likert_values = {}
+        if is_likert:
+            scale_number = 0
+            for choice in question.choices.all():
+                if choice.is_likert_no_answer:
+                    likert_values[choice.id] = str(_("No answer"))
+                else:
+                    scale_number += 1
+                    likert_values[choice.id] = scale_number
+
         selected = []
         for choice in question.choices.all():
             vote = self._user_votes.get(user_key, {}).get(choice.id)
             if not vote:
                 continue
 
-            if choice.is_other_choice:
+            if is_likert:
+                selected.append(likert_values[choice.id])
+            elif choice.is_other_choice:
                 other_text = self._other_votes_map.get(vote.id, "")
                 if other_text:
                     selected.append(_("Other: %(answer)s") % {"answer": other_text})
@@ -295,4 +321,90 @@ class HumanReadablePollExportView(PollExportView):
             else:
                 selected.append(choice.label)
 
+        if is_likert:
+            if not selected:
+                return ""
+            if len(selected) == 1:
+                return selected[0]
+            return " | ".join(str(value) for value in selected)
+
         return " | ".join(selected)
+
+    def get_likert_summary_rows(self):
+        """Build the rows for the Likert summary worksheet."""
+        if not hasattr(self, "questions"):
+            self._init_export_data()
+
+        rows = []
+        likert_questions = [
+            question
+            for question in self.questions
+            if question.question_type == poll_models.Question.QuestionType.LIKERT
+        ]
+        for question in likert_questions:
+            scale_choices = [
+                choice
+                for choice in question.choices.all()
+                if not choice.is_likert_no_answer
+            ]
+            no_answer_choice = next(
+                (
+                    choice
+                    for choice in question.choices.all()
+                    if choice.is_likert_no_answer
+                ),
+                None,
+            )
+
+            scale_total = sum(
+                self._choice_counts.get(choice.id, 0) for choice in scale_choices
+            )
+            no_answer_total = (
+                self._choice_counts.get(no_answer_choice.id, 0)
+                if no_answer_choice
+                else 0
+            )
+            answered_total = scale_total + no_answer_total
+
+            rows.append([question.label, "", "", ""])
+            rows.append(
+                [
+                    str(_("Scale point")),
+                    str(_("Count")),
+                    str(_("Share of scale answers")),
+                    str(_("Share of all answers")),
+                ]
+            )
+            for scale_number, choice in enumerate(scale_choices, start=1):
+                count = self._choice_counts.get(choice.id, 0)
+                share = (count / scale_total * 100) if scale_total else 0
+                rows.append([scale_number, count, f"{share:.1f} %", ""])
+            if no_answer_choice:
+                share = (
+                    (no_answer_total / answered_total * 100) if answered_total else 0
+                )
+                rows.append(
+                    [
+                        str(_("No answer")),
+                        no_answer_total,
+                        "",
+                        f"{share:.1f} %",
+                    ]
+                )
+            rows.append([str(_("Answered")), answered_total, "", ""])
+            rows.append(["", "", "", ""])
+
+        return rows
+
+    def write_extra_worksheets(self, workbook):
+        rows = self.get_likert_summary_rows()
+        if not rows:
+            return
+
+        worksheet = workbook.add_worksheet(_safe_worksheet_name(_("Likert summary")))
+        for row_index, row in enumerate(rows):
+            for col_index, value in enumerate(row):
+                worksheet.write(row_index, col_index, self._clean_field(value))
+        worksheet.set_column(0, 0, 50)
+        worksheet.set_column(1, 1, 12)
+        worksheet.set_column(2, 2, 12)

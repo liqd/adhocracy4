@@ -218,7 +218,6 @@ class PollViewSet(
         votes_data = request.data.get("votes")
         if not isinstance(votes_data, dict):
             raise ParseError(_("Please provide your votes."))
-        self.validate_mandatory_questions(votes_data, int(pk))
 
         creator = None
         content_id = None
@@ -226,11 +225,28 @@ class PollViewSet(
             creator = self.request.user
         else:
             content_id = uuid.uuid4()
-        self.validate_answer_lengths(votes_data)
+        poll_pk = int(pk)
         with transaction.atomic():
+            # Lock all questions in a consistent order. This matches the
+            # editor's ordered locks and avoids vote/update deadlocks. Mandatory
+            # validation must run after the locks are held, otherwise an editor
+            # can change a question between validation and saving the vote.
+            locked_questions = list(
+                Question.objects.select_for_update()
+                .filter(poll_id=poll_pk)
+                .order_by("id")
+            )
+            locked_by_id = {question.pk: question for question in locked_questions}
+            self.validate_mandatory_questions(votes_data, poll_pk)
+            self.validate_answer_lengths(votes_data)
             for question_id in votes_data:
-                question = self.get_question(question_id)
-                validators.question_belongs_to_poll(question, int(pk))
+                try:
+                    question = locked_by_id.get(int(question_id))
+                except (TypeError, ValueError):
+                    question = None
+                if question is None:
+                    question = self.get_question(question_id)
+                validators.question_belongs_to_poll(question, poll_pk)
                 vote_data = votes_data[question_id]
                 self.save_vote(question, vote_data, creator, content_id)
 
@@ -280,12 +296,14 @@ class PollViewSet(
                 )
 
     def save_vote(self, question, vote_data, creator, content_id):
-        choices, other_choice_answer, open_answer = self.get_data(vote_data)
-
-        if not question.is_open:
-            self.validate_choices(question, choices)
-
         with transaction.atomic():
+            # Lock the question so an editor's reset validation and destructive
+            # cleanup cannot interleave with a vote that is being written.
+            question = Question.objects.select_for_update().get(pk=question.pk)
+            choices, other_choice_answer, open_answer = self.get_data(vote_data)
+
+            if not question.is_open:
+                self.validate_choices(question, choices)
 
             if question.is_open:
                 self.clear_open_answer(question)
@@ -412,9 +430,7 @@ class PollViewSet(
             return isinstance(open_answer, str) and bool(open_answer.strip())
 
         other_choice_answer = vote_data.get("other_choice_answer")
-        if other_choice_answer is not None and not isinstance(
-            other_choice_answer, str
-        ):
+        if other_choice_answer is not None and not isinstance(other_choice_answer, str):
             return False
 
         choices = vote_data.get("choices")
@@ -439,7 +455,7 @@ class PollViewSet(
         if len(choices) > len(set(choices)):
             raise ValidationError(detail=_("Duplicate choices detected."))
 
-        elif len(choices) > 1 and not question.multiple_choice:
+        elif len(choices) > 1 and (question.is_likert or not question.multiple_choice):
             raise ValidationError(detail=_("Multiple choice disabled for " "question."))
 
         for choice in choices:

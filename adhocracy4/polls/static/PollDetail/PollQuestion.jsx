@@ -1,6 +1,8 @@
 import React from 'react'
 
+import { getQuestionType, QUESTION_TYPES } from '../PollDashboard/utils'
 import { PollChoice } from './PollChoice'
+import { PollLikert } from './PollLikert'
 import { PollOpenQuestion } from './PollOpenQuestion'
 
 const ANSWER_HANDLERS = {
@@ -50,6 +52,18 @@ export const PollQuestion = ({
 
     const currentChoices = answer?.choices || []
     onAnswerChange(questionId, handler(value, currentChoices))
+  }
+
+  if (getQuestionType(question) === QUESTION_TYPES.LIKERT) {
+    return (
+      <PollLikert
+        allowUnregisteredUsers={allowUnregisteredUsers}
+        question={enrichedQuestion}
+        errors={errors}
+        questionImagesEnabled={questionImagesEnabled}
+        onAnswerChange={disabled ? () => {} : handleAnswerUpdate}
+      />
+    )
   }
 
   if (question.is_open) {
