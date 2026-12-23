@@ -3,7 +3,6 @@ import django from 'django'
 
 import { getQuestionType, QUESTION_TYPES } from '../PollDashboard/utils'
 import { ChoiceRow } from './ChoiceRow'
-import PollLikertResults from './PollLikertResults'
 import QuestionImage from './QuestionImage'
 
 const PollQuestionSlider = ({ answers, isUserAnswer }) => {
@@ -158,25 +157,25 @@ const PollResult = ({ question }) => {
     )
   }
 
-  if (getQuestionType(question) === QUESTION_TYPES.LIKERT) {
-    return (
-      <PollLikertResults
-        question={question}
-        userChoices={question.userChoices}
-      />
-    )
-  }
-
-  const totalVotes = question.totalVoteCount ?? 0
+  const isLikert = getQuestionType(question) === QUESTION_TYPES.LIKERT
+  const choices = isLikert
+    ? (question.choices || []).filter((choice) => !choice.is_likert_no_answer)
+    : (question.choices || [])
+  const totalVotes = isLikert
+    ? choices.reduce((sum, choice) => sum + (choice.count ?? 0), 0)
+    : (question.totalVoteCount ?? 0)
 
   return (
     <div className="poll poll--result">
       <h2>{question.label}</h2>
       {question.image_url && <QuestionImage imageUrl={question.image_url} alt={question.image_alt_text || question.label} />}
+      {question.help_text && (
+        <div className="poll__help-text">{question.help_text}</div>
+      )}
 
       <div className="poll__rows">
         {/* Non-open questions - reuse ChoiceRow */}
-        {!question.is_open && question.choices.map((choice) => {
+        {!question.is_open && choices.map((choice, index) => {
           const isChosen = (question.userChoices || []).includes(choice.id)
           const percent = totalVotes === 0 ? 0 : Math.round(((choice.count ?? 0) / totalVotes) * 100)
 
@@ -188,6 +187,7 @@ const PollResult = ({ question }) => {
                 type={question.multiple_choice ? 'checkbox' : 'radio'}
                 isResult
                 percent={percent}
+                number={isLikert ? index + 1 : undefined}
                 disabled
               />
 

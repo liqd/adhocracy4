@@ -1,7 +1,6 @@
 import React from 'react'
 import { render, screen } from '@testing-library/react'
 import PollResults from '../PollDetail/PollResults.jsx'
-import PollLikertResults from '../PollDetail/PollLikertResults.jsx'
 
 jest.mock('react-slick', () => {
   return function MockSlider ({ children }) {
@@ -80,13 +79,14 @@ describe('<PollResults> Likert', () => {
     ]
   }
 
-  test('shows numbered scale rows with percentages and fill bars', () => {
+  test('reuses ChoiceRow result rows with numbering, percentages and fill bars', () => {
     const { container } = render(<PollResults question={question} />)
 
     const items = Array.from(
-      container.querySelectorAll('.poll-likert-result__item')
+      container.querySelectorAll('.poll-choice--result')
     )
     expect(items).toHaveLength(5)
+    expect(container.querySelectorAll('.poll-choice__number')).toHaveLength(5)
 
     const expected = [
       ['1', 'Strongly disagree', '20%'],
@@ -97,40 +97,34 @@ describe('<PollResults> Likert', () => {
     ]
 
     expected.forEach(([number, label, percentage], index) => {
-      expect(items[index].querySelector('.poll-likert-result__number')).toHaveTextContent(number)
-      expect(items[index].querySelector('.poll-likert-result__label')).toHaveTextContent(label)
-      expect(items[index].querySelector('.poll-likert-result__value')).toHaveTextContent(percentage)
-      expect(items[index].querySelector('.poll-likert-result__fill')).toHaveStyle({
+      expect(items[index].querySelector('.poll-choice__number')).toHaveTextContent(number)
+      expect(items[index].querySelector('.poll-choice__label')).toHaveTextContent(label)
+      expect(items[index].querySelector('.poll-choice__percentage')).toHaveTextContent(percentage)
+      expect(items[index].querySelector('.poll-choice__fill')).toHaveStyle({
         width: percentage
       })
     })
   })
 
-  test('does not render removed summary, details table or no answer rows', () => {
+  test('keeps the Likert no answer option out of the result rows and scale total', () => {
     const { container } = render(<PollResults question={question} />)
 
-    expect(container.querySelector('.poll-likert-result__bar')).not.toBeInTheDocument()
-    expect(container.querySelector('.poll-likert-result__summary')).not.toBeInTheDocument()
-    expect(container.querySelector('.poll-likert-result__details')).not.toBeInTheDocument()
-    expect(container.querySelector('.poll-likert-result__table')).not.toBeInTheDocument()
-    expect(container.querySelector('.poll-likert-result__no-answer')).not.toBeInTheDocument()
+    expect(container.querySelector('.poll-likert-result')).not.toBeInTheDocument()
     expect(screen.queryByText('No answer')).not.toBeInTheDocument()
-    expect(screen.queryByText('Show details')).not.toBeInTheDocument()
+    expect(container.querySelectorAll('.poll-choice--result')).toHaveLength(5)
     expect(container.querySelector('.a4-muted')).toBeInTheDocument()
   })
 
-  test('marks the submitted scale point', () => {
+  test('marks the submitted scale point using the shared checked state', () => {
     const { container } = render(
       <PollResults question={{ ...question, userChoices: [13] }} />
     )
 
-    const selectedItems = container.querySelectorAll(
-      '.poll-likert-result__item--selected'
-    )
+    const selectedItems = container.querySelectorAll('.poll-choice--checked')
     expect(selectedItems).toHaveLength(1)
     expect(selectedItems[0]).toHaveTextContent('Agree')
     expect(selectedItems[0]).toHaveTextContent('Selected')
-    expect(selectedItems[0].querySelector('.poll-likert-result__indicator i')).toBeInTheDocument()
+    expect(selectedItems[0].querySelector('.poll-choice__check-icon')).toBeInTheDocument()
   })
 
   test('leaves every option unmarked when there is no user choice or only no answer was chosen', () => {
@@ -139,13 +133,13 @@ describe('<PollResults> Likert', () => {
     )
 
     expect(
-      container.querySelector('.poll-likert-result__item--selected')
+      container.querySelector('.poll-choice--checked')
     ).not.toBeInTheDocument()
 
     rerender(<PollResults question={{ ...question, userChoices: [20] }} />)
 
     expect(
-      container.querySelector('.poll-likert-result__item--selected')
+      container.querySelector('.poll-choice--checked')
     ).not.toBeInTheDocument()
   })
 
@@ -159,11 +153,11 @@ describe('<PollResults> Likert', () => {
     )
 
     const values = Array.from(
-      container.querySelectorAll('.poll-likert-result__value')
+      container.querySelectorAll('.poll-choice__percentage')
     )
     expect(values).toHaveLength(5)
     values.forEach((value) => expect(value).toHaveTextContent('0%'))
-    container.querySelectorAll('.poll-likert-result__fill').forEach((fill) => {
+    container.querySelectorAll('.poll-choice__fill').forEach((fill) => {
       expect(fill).toHaveStyle({ width: '0%' })
     })
   })
@@ -175,27 +169,7 @@ describe('<PollResults> Likert', () => {
       <PollResults question={{ ...withoutType, userChoices: [] }} />
     )
 
-    expect(container.querySelector('.poll-likert-result__list')).toBeInTheDocument()
-  })
-})
-
-describe('<PollLikertResults>', () => {
-  test('can be rendered directly', () => {
-    render(<PollLikertResults question={{
-      id: 1,
-      label: 'Direct',
-      is_likert: true,
-      questionType: 'likert',
-      choices: [
-        { id: 1, label: 'A', count: 1, is_likert_no_answer: false },
-        { id: 2, label: 'B', count: 1, is_likert_no_answer: false },
-        { id: 3, label: 'C', count: 1, is_likert_no_answer: false },
-        { id: 4, label: 'D', count: 1, is_likert_no_answer: false },
-        { id: 5, label: 'E', count: 1, is_likert_no_answer: false }
-      ],
-      totalVoteCount: 5
-    }} />)
-
-    expect(screen.getByRole('heading', { name: 'Direct' })).toBeInTheDocument()
+    expect(container.querySelectorAll('.poll-choice--result')).toHaveLength(5)
+    expect(container.querySelectorAll('.poll-choice__number')).toHaveLength(5)
   })
 })

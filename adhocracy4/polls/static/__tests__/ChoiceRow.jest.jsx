@@ -47,6 +47,16 @@ describe('ChoiceRow', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
 
+  it('renders an optional number before the label', () => {
+    const { container } = render(
+      <ChoiceRow
+        choice={baseChoice} checked={false} type="radio" isResult number={3}
+        onInputChange={jest.fn()} onOtherChange={jest.fn()}
+      />
+    )
+    expect(container.querySelector('.poll-choice__number')).toHaveTextContent('3')
+  })
+
   it('adds the review modifier class', () => {
     const { container } = render(
       <ChoiceRow
