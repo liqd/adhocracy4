@@ -404,8 +404,7 @@ export const QuestionEditor = (props) => {
           {question.id && (
             <span className="editpoll__help-text"> Id: Q{question.id}</span>
           )}
-          <input
-            type="text"
+          <textarea
             id={'id_questions-' + question.key + '-name'}
             name={'questions-' + question.key + '-name'}
             value={question.label}
@@ -540,8 +539,7 @@ export const QuestionEditor = (props) => {
             >
               *
             </span>
-            <input
-              type="text"
+            <textarea
               id={'id_helptext-' + question.key + '-name'}
               name={'helptext-' + question.key + '-name'}
               value={question.help_text}

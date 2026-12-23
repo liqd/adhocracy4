@@ -989,6 +989,95 @@ describe('PollManagement', () => {
     ])
   })
 
+  it('clears the no-answer ID restored before a stale save completes', async () => {
+    const noAnswerChoice = {
+      id: 60,
+      label: 'No answer',
+      is_other_choice: false,
+      is_likert_no_answer: true
+    }
+    const likertQuestion = {
+      ...persistedLikertQuestion,
+      choices: [...persistedLikertQuestion.choices, noAnswerChoice]
+    }
+    const savedQuestion = {
+      ...persistedLikertQuestion,
+      choices: persistedLikertQuestion.choices
+    }
+    mockPollData = { ...mockPollData, questions: [likertQuestion] }
+    mockSavedData = { ...mockSavedData, questions: [savedQuestion] }
+    mockChangePending = true
+
+    renderManagement({ likertEnabled: true })
+    fireEvent.click(await screen.findByText('Likert question'))
+    fireEvent.click(screen.getByRole('button', { name: 'No answer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove answer option' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'No answer' }))
+
+    await act(async () => {
+      mockLastChangeDeferred.resolve(mockSavedData)
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const [payload] = api.poll.change.mock.calls[1]
+    const noAnswer = payload.questions[0].choices.find(
+      (choice) => choice.is_likert_no_answer
+    )
+    expect(noAnswer.id).toBeUndefined()
+    expect(
+      payload.questions[0].choices
+        .filter((choice) => !choice.is_likert_no_answer)
+        .map((choice) => choice.id)
+    ).toEqual([50, 51, 52, 53, 54])
+  })
+
+  it('does not restore a stale no-answer ID after a stale save removed it', async () => {
+    const noAnswerChoice = {
+      id: 60,
+      label: 'No answer',
+      is_other_choice: false,
+      is_likert_no_answer: true
+    }
+    const likertQuestion = {
+      ...persistedLikertQuestion,
+      choices: [...persistedLikertQuestion.choices, noAnswerChoice]
+    }
+    const savedQuestion = {
+      ...persistedLikertQuestion,
+      choices: persistedLikertQuestion.choices
+    }
+    mockPollData = { ...mockPollData, questions: [likertQuestion] }
+    mockSavedData = { ...mockSavedData, questions: [savedQuestion] }
+    mockChangePending = true
+
+    renderManagement({ likertEnabled: true })
+    fireEvent.click(await screen.findByText('Likert question'))
+    fireEvent.click(screen.getByRole('button', { name: 'No answer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove answer option' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    fireEvent.change(screen.getByRole('textbox', { name: /Question/ }), {
+      target: { value: 'Edited while saving' }
+    })
+
+    await act(async () => {
+      mockLastChangeDeferred.resolve(mockSavedData)
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'No answer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const [payload] = api.poll.change.mock.calls[1]
+    const noAnswer = payload.questions[0].choices.find(
+      (choice) => choice.is_likert_no_answer
+    )
+    expect(payload.questions[0].label).toBe('Edited while saving')
+    expect(noAnswer.id).toBeUndefined()
+  })
+
   it('does not show a reset prompt for a question deleted while saving', async () => {
     mockPollData = {
       ...mockPollData,

@@ -44,6 +44,12 @@ const TRANSLATED = {
   cancel: django.gettext('Cancel')
 }
 
+const withoutChoiceId = (choice) => {
+  const copy = { ...choice }
+  delete copy.id
+  return copy
+}
+
 const hasQuestionErrors = (errors) => {
   if (!errors) return false
   return Object.entries(errors).some(([field, value]) => {
@@ -610,6 +616,29 @@ export const PollManagement = (props) => {
               (question.choices || []).map((choice) => choice.key)
             ])
           )
+          const savedChoiceIdsByQuestionKey = new Map(
+            questionsToSubmit.map((question, index) => [
+              question.key,
+              new Set(
+                (response.questions?.[index]?.choices || [])
+                  .map((choice) => choice.id)
+                  .filter((id) => id != null)
+              )
+            ])
+          )
+          Object.entries(removedNoAnswerChoicesRef.current).forEach(
+            ([questionKey, choice]) => {
+              const savedChoiceIds = savedChoiceIdsByQuestionKey.get(questionKey)
+              if (
+                savedChoiceIds &&
+                choice?.id != null &&
+                !savedChoiceIds.has(choice.id)
+              ) {
+                removedNoAnswerChoicesRef.current[questionKey] =
+                  withoutChoiceId(choice)
+              }
+            }
+          )
           const consumedResetKeys = new Set(
             questionsToSubmit
               .filter((question) => question.reset_answers)
@@ -626,6 +655,7 @@ export const PollManagement = (props) => {
                 savedIdsByChoiceKey.set(choiceKey, savedChoice.id)
               }
             })
+            const savedChoiceIds = savedChoiceIdsByQuestionKey.get(question.key)
             return {
               ...question,
               id: question.id ?? savedQuestion.id,
@@ -634,7 +664,15 @@ export const PollManagement = (props) => {
                 : question.reset_answers,
               choices: question.choices.map((choice) => {
                 const savedId = savedIdsByChoiceKey.get(choice.key)
-                return savedId != null ? { ...choice, id: savedId } : choice
+                if (savedId != null) return { ...choice, id: savedId }
+                if (
+                  savedChoiceIds &&
+                  choice.id != null &&
+                  !savedChoiceIds.has(choice.id)
+                ) {
+                  return withoutChoiceId(choice)
+                }
+                return choice
               })
             }
           }))

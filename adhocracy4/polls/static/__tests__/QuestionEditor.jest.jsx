@@ -65,11 +65,16 @@ describe('QuestionEditor', () => {
     expect(screen.queryByText('Cancel')).not.toBeInTheDocument()
   })
 
-  it('renders the question label as a text input', () => {
-    render(<QuestionEditor question={question} {...defaults} />)
+  it('renders the question label as a textarea that preserves newlines', () => {
+    render(
+      <QuestionEditor
+        question={{ ...question, label: 'First\nSecond' }}
+        {...defaults}
+      />
+    )
     const questionInput = screen.getByRole('textbox', { name: /Question/ })
-    expect(questionInput).toHaveAttribute('type', 'text')
-    expect(questionInput).toHaveValue('First question')
+    expect(questionInput.tagName).toBe('TEXTAREA')
+    expect(questionInput).toHaveValue('First\nSecond')
   })
 
   it('disables move up on first and move down on last question', () => {
@@ -261,14 +266,19 @@ describe('QuestionEditor', () => {
     fireEvent.click(screen.getByText('Explanation'))
     const explanationInput = screen.getByRole('textbox', { name: /Explanation/ })
     expect(explanationInput).toBeInTheDocument()
-    expect(explanationInput).toHaveAttribute('type', 'text')
+    expect(explanationInput.tagName).toBe('TEXTAREA')
   })
 
   it('shows explanation when the question already has one', () => {
     render(
-      <QuestionEditor question={{ ...question, help_text: 'because' }} {...defaults} />
+      <QuestionEditor
+        question={{ ...question, help_text: 'first\nsecond' }}
+        {...defaults}
+      />
     )
-    expect(screen.getByRole('textbox', { name: /Explanation/ })).toHaveValue('because')
+    expect(screen.getByRole('textbox', { name: /Explanation/ })).toHaveValue(
+      'first\nsecond'
+    )
   })
 
   it('clears the explanation when the field is removed', () => {
