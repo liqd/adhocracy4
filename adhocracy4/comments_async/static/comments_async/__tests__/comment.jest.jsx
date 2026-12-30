@@ -2,6 +2,7 @@ import React from 'react'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import Comment from '../comment'
+import CommentLegacy from '../comment_legacy'
 
 describe('Comment Component', () => {
   const defaultProps = {
@@ -203,6 +204,20 @@ describe('Comment Component', () => {
 
     expect(
       screen.getByPlaceholderText(/Reply to the comment/)
+    ).toBeInTheDocument()
+  })
+
+  test('legacy layout toggles child comments from the reply button', () => {
+    render(<CommentLegacy {...defaultProps} compactLayout={false} child_comments={[childComment]} />)
+
+    expect(screen.getByText(/1 reply/)).toBeInTheDocument()
+    expect(
+      screen.queryByText(/This is a test child comment./)
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /1 reply/ }))
+    expect(
+      screen.getByText(/This is a test child comment./)
     ).toBeInTheDocument()
   })
 

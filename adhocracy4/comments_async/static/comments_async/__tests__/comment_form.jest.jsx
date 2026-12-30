@@ -2,6 +2,7 @@ import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import CommentForm from '../comment_form'
+import CommentFormLegacy from '../comment_form_legacy'
 
 describe('CommentForm Component', () => {
   const defaultProps = {
@@ -38,6 +39,15 @@ describe('CommentForm Component', () => {
       <CommentForm {...defaultProps} parentIndex={0} showPlaceholder={false} />
     )
     expect(screen.getByLabelText(/Your reply/)).not.toHaveAttribute(
+      'placeholder'
+    )
+  })
+
+  test('legacy form shows heading and no placeholder', () => {
+    render(<CommentFormLegacy {...defaultProps} />)
+
+    expect(screen.getByText('Join the discussion')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Your comment/)).not.toHaveAttribute(
       'placeholder'
     )
   })

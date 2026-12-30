@@ -1,8 +1,11 @@
 import React from 'react'
 
 import Comment from './comment'
+import CommentLegacy from './comment_legacy'
 
 const CommentList = (props) => {
+  const compactLayout = props.compactLayout !== false
+  const CommentComponent = compactLayout ? Comment : CommentLegacy
   return (
     <ul className="u-list-reset a4-comments">
       {
@@ -13,7 +16,7 @@ const CommentList = (props) => {
             aiReport = comment.ai_report
           }
           return (
-            <Comment
+            <CommentComponent
               comment_categories={comment.comment_categories}
               onRenderFinished={props.onRenderFinished}
               key={comment.id}
@@ -74,8 +77,9 @@ const CommentList = (props) => {
               hideNotification={props.hideNotification}
               userImage={props.userImage}
               showPlaceholder={props.showPlaceholder}
+              compactLayout={compactLayout}
             >{comment.comment}
-            </Comment>
+            </CommentComponent>
           )
         })
       }

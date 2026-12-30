@@ -3,6 +3,7 @@ import django from 'django'
 import update from 'immutability-helper'
 
 import CommentForm from './comment_form'
+import CommentFormLegacy from './comment_form_legacy'
 import CommentList from './comment_list'
 import { CommentControlBar } from './comment_control_bar.jsx'
 import { CommentFilters } from './comment_filters.jsx'
@@ -57,6 +58,8 @@ export const CommentBox = (props) => {
   const [categoryChoices, setCategoryChoices] = useState({})
   const [userImage, setUserImage] = useState(null)
   const noControlBar = props.noControlBar || false
+  const compactLayout = props.compactLayout !== false
+  const MainCommentForm = compactLayout ? CommentForm : CommentFormLegacy
 
   useEffect(() => {
     if (props.useModeratorMarked) {
@@ -447,8 +450,37 @@ export const CommentBox = (props) => {
     setAnchorRendered(true)
   }
 
+  const mainCommentForm = (
+    <div className="a4-comments__commentbox__form">
+      {/* Main comment form */}
+      <MainCommentForm
+        subjectType={props.subjectType}
+        subjectId={props.subjectId}
+        onCommentSubmit={handleCommentSubmit}
+        commentId={props.id}
+        rows="5"
+        error={error}
+        errorMessage={errorMessage}
+        handleErrorClick={hideNewError}
+        commentCategoryChoices={commentCategoryChoices()}
+        withCategories={props.withCategories}
+        hasCommentingPermission={hasCommentingPermission}
+        wouldHaveCommentingPermission={wouldHaveCommentingPermission}
+        projectIsPublic={projectIsPublic}
+        useTermsOfUse={useTermsOfUse}
+        agreedTermsOfUse={agreedTermsOfUse}
+        orgTermsUrl={orgTermsUrl}
+        setCommentError={setMainError}
+        hideNotification={handleHideNotification}
+        userImage={userImage}
+        showPlaceholder={props.showPlaceholder}
+      />
+    </div>
+  )
+
   return (
     <section>
+      {!compactLayout && mainCommentForm}
       <div>
         <h2 className="a4-comments__commentbox__subtitle title-3">
           {translated.discussion}
@@ -480,32 +512,9 @@ export const CommentBox = (props) => {
             />
             )}
       </div>
-      <div className="a4-comments__commentbox__form">
-        {/* Main comment form */}
-        <CommentForm
-          subjectType={props.subjectType}
-          subjectId={props.subjectId}
-          onCommentSubmit={handleCommentSubmit}
-          commentId={props.id}
-          rows="5"
-          error={error}
-          errorMessage={errorMessage}
-          handleErrorClick={hideNewError}
-          commentCategoryChoices={commentCategoryChoices()}
-          withCategories={props.withCategories}
-          hasCommentingPermission={hasCommentingPermission}
-          wouldHaveCommentingPermission={wouldHaveCommentingPermission}
-          projectIsPublic={projectIsPublic}
-          useTermsOfUse={useTermsOfUse}
-          agreedTermsOfUse={agreedTermsOfUse}
-          orgTermsUrl={orgTermsUrl}
-          setCommentError={setMainError}
-          hideNotification={handleHideNotification}
-          userImage={userImage}
-          showPlaceholder={props.showPlaceholder}
-        />
-      </div>
+      {compactLayout && mainCommentForm}
       <CommentList
+        compactLayout={compactLayout}
         comments={comments}
         anchoredCommentId={anchoredCommentId}
         anchoredCommentParentId={anchoredCommentParentId}

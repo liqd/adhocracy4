@@ -52,6 +52,21 @@ describe('CommentBox Component', () => {
     )
   })
 
+  test('renders the legacy layout when compact layout is disabled', () => {
+    api.comments.setComments({
+      results: [],
+      has_commenting_permission: true,
+      project_is_public: true,
+      use_org_terms_of_use: false,
+      user_has_agreed: true
+    })
+    render(<CommentBox {...defaultProps} compactLayout={false} />)
+    expect(screen.getByText('Join the discussion')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Your comment/)).not.toHaveAttribute(
+      'placeholder'
+    )
+  })
+
   test('more comments are fetched on scroll', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       json: () => {
