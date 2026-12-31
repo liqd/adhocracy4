@@ -9,6 +9,14 @@ This project (not yet) adheres to [Semantic Versioning](https://semver.org/spec/
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## mB-v2612.2
+
+### Added
+
 - comments_async: add `A4_COMMENTS_COMPACT_LAYOUT` setting to switch between
   the compact comment layout and the legacy pre-#1907 layout. The compact
   layout remains the default.
