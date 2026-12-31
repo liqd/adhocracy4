@@ -47,9 +47,9 @@ describe('CommentForm Component', () => {
     render(<CommentFormLegacy {...defaultProps} />)
 
     expect(screen.getByText('Join the discussion')).toBeInTheDocument()
-    expect(screen.getByLabelText(/Your comment/)).not.toHaveAttribute(
-      'placeholder'
-    )
+    const textarea = screen.getByLabelText(/Your comment/)
+    expect(textarea).not.toHaveAttribute('placeholder')
+    expect(textarea).toHaveAttribute('maxlength', '4000')
   })
 
   test('submit button cannot be pressed multiple times', async () => {

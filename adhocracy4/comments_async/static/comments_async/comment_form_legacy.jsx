@@ -192,6 +192,7 @@ export default class CommentForm extends React.Component {
                 value={this.state.comment}
                 onInput={this.handleTextareaGrow.bind(this)}
                 style={textareaStyle}
+                maxLength="4000"
               />
               <p
                 id={'id_char-count' + this.props.commentId}
