@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 This project (not yet) adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+- comments_async: add `A4_COMMENTS_COMPACT_LAYOUT` setting to switch between
+  the compact comment layout and the legacy pre-#1907 layout. The compact
+  layout remains the default.
+
 ## mB-v2612.1
 
 ### Added
