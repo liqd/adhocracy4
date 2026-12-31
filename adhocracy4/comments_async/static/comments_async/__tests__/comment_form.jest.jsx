@@ -2,6 +2,7 @@ import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import CommentForm from '../comment_form'
+import CommentFormLegacy from '../comment_form_legacy'
 
 describe('CommentForm Component', () => {
   const defaultProps = {
@@ -40,6 +41,15 @@ describe('CommentForm Component', () => {
     expect(screen.getByLabelText(/Your reply/)).not.toHaveAttribute(
       'placeholder'
     )
+  })
+
+  test('legacy form shows heading and no placeholder', () => {
+    render(<CommentFormLegacy {...defaultProps} />)
+
+    expect(screen.getByText('Join the discussion')).toBeInTheDocument()
+    const textarea = screen.getByLabelText(/Your comment/)
+    expect(textarea).not.toHaveAttribute('placeholder')
+    expect(textarea).toHaveAttribute('maxlength', '4000')
   })
 
   test('submit button cannot be pressed multiple times', async () => {

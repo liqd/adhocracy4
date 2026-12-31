@@ -1,6 +1,20 @@
 # Comments
 Work in progress documentation of the comment code structure
 
+## Layouts
+
+By default comments use the compact layout introduced with #1907. Set
+`A4_COMMENTS_COMPACT_LAYOUT = False` to render the legacy pre-#1907 layout
+instead.
+
+The template tag passes `compactLayout` to the React widget and adds
+`a4-comments__widget--compact` to the widget container when the compact layout
+is active. Projects can use `.a4-comments__widget` and
+`.a4-comments__widget--compact` to scope layout-specific styles.
+
+The compact layout uses `Comment` and `CommentForm`; the legacy layout uses
+`CommentLegacy` and `CommentFormLegacy`.
+
 ## React
 
 ### Class Diagram

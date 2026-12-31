@@ -20,8 +20,8 @@ def react_comment_render_for_props(rf, user, question):
 
     content_type = ContentType.objects.get_for_model(question)
     expected = (
-        r"^<div data-a4-widget=\"comment_async\" data-attributes="
-        r"\"(?P<props>{.+})\"><\/div>$"
+        r"^<div data-a4-widget=\"comment_async\" class=\"(?P<class>[^\"]+)\" "
+        r"data-attributes=\"(?P<props>{.+})\"><\/div>$"
     )
 
     match = re.match(expected, helpers.render_template(template, context))
@@ -49,6 +49,7 @@ def test_react_rating_anonymous(rf, question, comment):
             "useModeratorMarked": False,
             "noControlBar": False,
             "showPlaceholder": True,
+            "compactLayout": True,
         }
 
 
@@ -68,6 +69,7 @@ def test_react_rating_user(rf, user, phase_factory, question_factory, comment):
             "useModeratorMarked": False,
             "noControlBar": False,
             "showPlaceholder": True,
+            "compactLayout": True,
         }
 
 
@@ -81,8 +83,8 @@ def react_comment_render_for_props_with_categories(rf, user, question):
 
     content_type = ContentType.objects.get_for_model(question)
     expected = (
-        r"^<div data-a4-widget=\"comment_async\" data-attributes="
-        r"\"(?P<props>{.+})\"><\/div>$"
+        r"^<div data-a4-widget=\"comment_async\" class=\"(?P<class>[^\"]+)\" "
+        r"data-attributes=\"(?P<props>{.+})\"><\/div>$"
     )
 
     match = re.match(expected, helpers.render_template(template, context))
@@ -110,6 +112,7 @@ def test_react_comment_render_anonymous_with_categories(rf, question):
             "useModeratorMarked": False,
             "noControlBar": False,
             "showPlaceholder": True,
+            "compactLayout": True,
         }
 
 
@@ -131,6 +134,7 @@ def test_react_comment_render_anonymous_use_moderator_marked(
             "useModeratorMarked": True,
             "noControlBar": False,
             "showPlaceholder": True,
+            "compactLayout": True,
         }
 
 
@@ -152,6 +156,7 @@ def test_react_comment_render_user_use_moderator_marked_with_categories(
             "useModeratorMarked": True,
             "noControlBar": False,
             "showPlaceholder": True,
+            "compactLayout": True,
         }
 
 
@@ -161,3 +166,40 @@ def test_react_comment_render_show_placeholder_disabled(rf, question):
     user = AnonymousUser()
     props = react_comment_render_for_props(rf, user, question)
     assert props["showPlaceholder"] is False
+
+
+@pytest.mark.django_db
+@override_settings(A4_COMMENTS_COMPACT_LAYOUT=False)
+def test_react_comment_render_compact_layout_disabled(rf, question):
+    request = rf.get("/")
+    request.user = AnonymousUser()
+    template = "{% load react_comments_async %}{% react_comments_async question %}"
+    context = {"request": request, "question": question}
+    rendered = helpers.render_template(template, context)
+    match = re.match(
+        r"^<div data-a4-widget=\"comment_async\" class=\"(?P<class>[^\"]+)\" "
+        r"data-attributes=\"(?P<props>{.+})\"><\/div>$",
+        rendered,
+    )
+    assert match
+    assert match.group("class") == "a4-comments__widget"
+    props = json.loads(html.unescape(match.group("props")))
+    assert props["compactLayout"] is False
+
+
+@pytest.mark.django_db
+def test_react_comment_render_compact_layout_enabled_by_default(rf, question):
+    request = rf.get("/")
+    request.user = AnonymousUser()
+    template = "{% load react_comments_async %}{% react_comments_async question %}"
+    context = {"request": request, "question": question}
+    rendered = helpers.render_template(template, context)
+    match = re.match(
+        r"^<div data-a4-widget=\"comment_async\" class=\"(?P<class>[^\"]+)\" "
+        r"data-attributes=\"(?P<props>{.+})\"><\/div>$",
+        rendered,
+    )
+    assert match
+    assert match.group("class") == "a4-comments__widget a4-comments__widget--compact"
+    props = json.loads(html.unescape(match.group("props")))
+    assert props["compactLayout"] is True
